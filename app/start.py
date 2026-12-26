@@ -6,9 +6,10 @@ Documents/Hoopstash. Close this window to stop it.
 
 --window opens it in a window of its own (the Windows shortcut does this).
 
-A gift from MrBuildWealth. Use it however you like, and put your own name on it.
+A gift from MrBuildWealth, https://mrbuildwealth.com
+Use it however you like, and put your own name and logo on it.
 """
-import os, sys, json, time, string, hashlib, threading, subprocess, urllib.parse, urllib.request, webbrowser
+import os, sys, json, time, base64, string, hashlib, threading, subprocess, urllib.parse, urllib.request, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 if sys.stdout is None:   # started without a black window (pythonw)
@@ -25,6 +26,7 @@ SAVED = m.OUT
 CONFIG = os.path.join(m.MINE, 'config.json')
 HOME = os.path.expanduser('~')
 MAX_BODY = 8_000_000
+TERMS = 1   # raise this when TERMS.md changes in a way people should agree to again
 LOCK = threading.Lock()
 # says who is answering, so a copy running for another person on this computer is not taken for yours
 HELLO = b'Hoopstash ' + hashlib.sha1(m.MINE.encode('utf-8', 'surrogateescape')).hexdigest()[:12].encode()
@@ -46,6 +48,14 @@ def keep(**changes):
 
 def folders():
     return [f for f in settings().get('folders', []) if os.path.isdir(f)]
+
+
+def picture(data, kind):
+    """A logo as the page drew it, or nothing."""
+    data = str(data or '')
+    if data and (not data.startswith(kind) or len(data) > 3_000_000):
+        raise ValueError('That picture is too big to use as a logo.')
+    return data
 
 
 def use(chosen):
@@ -107,10 +117,17 @@ def show(path):
 def answer(q):
     cmd = q.get('cmd')
     if cmd == 'folders':
-        return {'folders': folders(), 'chosen': 'folders' in settings(), 'saved': SAVED, 'brand': settings().get('brand', '')}
+        return {'folders': folders(), 'chosen': 'folders' in settings(), 'saved': SAVED, 'brand': settings().get('brand', ''), 'logo': settings().get('logo', ''), 'agreed': settings().get('agreed') == TERMS}
+    if cmd == 'agree':
+        keep(agreed=TERMS, agreedOn=time.strftime('%Y-%m-%d'))
+        return {'agreed': True}
     if cmd == 'brand':
-        keep(brand=str(q.get('name') or '').strip()[:40])
-        return {'brand': settings()['brand']}
+        kept = {'brand': str(q.get('name') or '').strip()[:40]}
+        if 'logo' in q:
+            kept['logo'] = picture(q['logo'], 'data:image/png;base64,')
+            kept['logoPrint'] = picture(q.get('print'), 'data:image/jpeg;base64,') if kept['logo'] else ''
+        keep(**kept)
+        return {'brand': kept['brand']}
     if cmd == 'browse':
         return browse(q.get('path'))
     if cmd == 'setfolders':
@@ -126,6 +143,12 @@ def answer(q):
     q.pop('out', None)
     if cmd in ('save', 'recent', 'open', 'mark', 'paper'):
         q['out'] = SAVED
+    q.pop('brand', None); q.pop('logoJpg', None)
+    if cmd == 'paper':
+        kept = settings()
+        q['brand'] = kept.get('brand', '')
+        if kept.get('logoPrint'):
+            q['logoJpg'] = base64.b64decode(kept['logoPrint'].split(',', 1)[1])
     return engine.handle(q)
 
 

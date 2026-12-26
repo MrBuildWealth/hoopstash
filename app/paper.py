@@ -24,14 +24,27 @@ def _stitches(blocks, colours, k, ox, oy):
         out.append('S\n')
     return ''.join(out)
 
-def pdf(path, pages):
-    """pages: [(width, height, drawing)]."""
+def jpeg_size(data):
+    i = 2
+    while i + 9 < len(data) and data[i] == 0xFF:
+        if data[i + 1] in (0xC0, 0xC1, 0xC2):
+            return data[i + 7] << 8 | data[i + 8], data[i + 5] << 8 | data[i + 6]
+        i += 2 + (data[i + 2] << 8 | data[i + 3])
+    return None
+
+def pdf(path, pages, logo=None):
+    """pages: [(width, height, drawing)]. logo: (jpeg bytes, width, height), drawn where a page says /Logo Do."""
     objs = ['<< /Type /Catalog /Pages 2 0 R >>', None, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>']
-    kids = []
+    kids = []; pictures = ''
+    if logo:
+        data, pw, ph = logo
+        objs.append('<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length %d >>\nstream\n%s\nendstream'
+                    % (pw, ph, len(data), data.decode('latin-1')))
+        pictures = ' /XObject << /Logo %d 0 R >>' % len(objs)
     for w, h, body in pages:
         data = body.encode('latin-1', 'replace')
         objs.append('<< /Length %d >>\nstream\n%s\nendstream' % (len(data), data.decode('latin-1')))
-        objs.append('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %g %g] /Resources << /Font << /F 3 0 R >> >> /Contents %d 0 R >>' % (w, h, len(objs)))
+        objs.append('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %g %g] /Resources << /Font << /F 3 0 R >>%s >> /Contents %d 0 R >>' % (w, h, pictures, len(objs)))
         kids.append('%d 0 R' % len(objs))
     objs[1] = '<< /Type /Pages /Kids [%s] /Count %d >>' % (' '.join(kids), len(kids))
     out = bytearray(b'%PDF-1.4\n'); at = []
@@ -42,7 +55,7 @@ def pdf(path, pages):
     out += ('trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)).encode()
     open(path, 'wb').write(bytes(out))
 
-def sheet(path, title, lines, blocks, colours):
+def sheet(path, title, lines, blocks, colours, brand='', logo_jpg=None):
     xs = [x for b in blocks for x, y, k in b if k == 'st']; ys = [y for b in blocks for x, y, k in b if k == 'st']
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys); cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
     w, h = (x1 - x0) * PT, (y1 - y0) * PT
@@ -54,6 +67,14 @@ def sheet(path, title, lines, blocks, colours):
     for i, b in enumerate(blocks[:18]):
         yy = 298 - 15 * i
         one += '%s rg %.1f %.1f 22 9 re f\n' % (_rgb(colours[i % len(colours)]), 36, yy) + _text(66, yy + 1, 11, 'Step %d   %s stitches   thread: ________________' % (i + 1, format(sum(1 for *_, kd in b if kd == 'st'), ',')))
+    logo = None
+    size = jpeg_size(logo_jpg) if logo_jpg else None
+    if size:   # your logo, top right
+        k_ = min(150.0 / size[0], 54.0 / size[1])
+        one += 'q %.2f 0 0 %.2f %.2f %.2f cm /Logo Do Q\n' % (size[0] * k_, size[1] * k_, 576 - size[0] * k_, 774 - size[1] * k_)
+        logo = (logo_jpg, size[0], size[1])
+    if brand:
+        one += _text(36, 772, 10, brand)
     pages = [(612, 792, one)]
     # then full size, on as many sheets as it takes
     pw, ph = (792, 612) if w > h else (612, 792)
@@ -69,4 +90,4 @@ def sheet(path, title, lines, blocks, colours):
             body += '0 G 1 w 36 30 m 180 30 l S 36 26 m 36 34 l S 180 26 m 180 34 l S\n'
             body += _text(188, 26, 10, 'This line is 2 inches. Print at 100%% (no "fit to page"). The dashed lines cross at the middle.%s' % ('  Sheet %d of %d' % (r * cols + c + 1, rows * cols) if rows * cols > 1 else ''))
             pages.append((pw, ph, body))
-    pdf(path, pages)
+    pdf(path, pages, logo)

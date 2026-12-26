@@ -1,8 +1,9 @@
 // Hoopstash's own window on a Mac. The installer builds it on your computer: it runs start.py and shows it.
+// A gift from MrBuildWealth, https://mrbuildwealth.com
 import Cocoa
 import WebKit
 
-final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate {
+final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var web: WKWebView!
     let server = Process()
@@ -11,7 +12,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     var titleWatch: NSKeyValueObservation?
 
     func applicationDidFinishLaunching(_ n: Notification) {
-        web = WKWebView(frame: .zero)
+        let setup = WKWebViewConfiguration()
+        setup.userContentController.add(self, name: "brand")
+        web = WKWebView(frame: .zero, configuration: setup)
         web.uiDelegate = self
         web.navigationDelegate = self
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1280, height: 820),
@@ -53,6 +56,17 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
               let url = URL(string: String(heard[found])) else { return }
         opened = true
         web.load(URLRequest(url: url))
+    }
+
+    // your logo in the Dock while it is open
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        let text = message.body as? String ?? ""
+        let start = "data:image/png;base64,"
+        if text.hasPrefix(start), let data = Data(base64Encoded: String(text.dropFirst(start.count))), let picture = NSImage(data: data) {
+            NSApp.applicationIconImage = picture
+        } else {
+            NSApp.applicationIconImage = nil
+        }
     }
 
     func gaveUp() {

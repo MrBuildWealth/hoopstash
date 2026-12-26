@@ -589,7 +589,7 @@ def paper_for(q):
     safe = ''.join(c for c in text if c not in '/\\:*?"<>|' and ord(c) >= 32).strip('. ')[:60] or 'Design'
     path = os.path.join(folder, safe + ' - print.pdf')
     paper.sheet(path, text, [reply['dims'], reply['stats'], reply['steps']], blocks,
-                [shades(q['design'].get('colors'), i) for i in range(len(blocks))])
+                [shades(q['design'].get('colors'), i) for i in range(len(blocks))], q.get('brand', ''), q.get('logoJpg'))
     return {'path': path}
 
 def opened(path, out=None):

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Put Hoopstash on this computer as a program, with its own icon and its own window.
+A gift from MrBuildWealth, https://mrbuildwealth.com
 
 Mac: builds Hoopstash in your Applications folder. Windows: makes a Desktop and Start menu shortcut.
 Run it again after downloading a newer copy. Your fonts, designs and saved files are not touched.
