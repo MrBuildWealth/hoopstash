@@ -287,10 +287,17 @@ def layout(q):
     return blocks, {'marks': [{'r': f['r'], 'i': f['i'], 'c': f['c'], 'moved': f['moved'], 'x0': f['box'][0], 'y0': -f['box'][3],
                                'x1': f['box'][2], 'y1': -f['box'][1]} for f in marks],
                     'dmarks': [{'e': f['e'], 'name': f['name'], 'x0': f['box'][0], 'y0': -f['box'][3], 'x1': f['box'][2], 'y1': -f['box'][1]} for f in dmarks],
-                    'stats': stats, 'care': ' '.join(x for x in (loans(borrowed), on_top(d['rows'], over), trims(d['rows'], trimmed, over), crowded(marks, over), small(marks)) if x), 'borrowed': borrowed, 'hoopSize': [chosen[1], chosen[2]] if chosen else None,
+                    'stats': stats, 'care': ' '.join(x for x in (loans(borrowed), bent(d['rows']), on_top(d['rows'], over), trims(d['rows'], trimmed, over), crowded(marks, over), small(marks)) if x), 'borrowed': borrowed, 'hoopSize': [chosen[1], chosen[2]] if chosen else None,
+                    'missing': sorted({b['c'] for b in borrowed if not b['lender']}),
                     'cloth': cloth, 'parts': parts, 'risk': risks(d, blocks, chosen),
                     'dims': dims, 'steps': steps, 'warn': warn, 'count': n, 'w': round(w, 2), 'h': round(h, 2),
                     'fit': bool(warn) and 'drag it back' not in warn and 'press Turn' not in warn and not q.get('probe') and fitted(d) is not None}
+
+def bent(rows):
+    """Cursive is the one case where a curve reshapes stitches, so say so."""
+    if any(r.get('curve') and r.get('family') in m.SCRIPT and r.get('text', '').strip() for r in rows):
+        return 'Curving cursive bends the letters to keep them joined, so those stitches stretch a little. Test sew it.'
+    return ''
 
 def loans(borrowed):
     """Plain words for characters a font does not have: where they came from, or that they are left out."""
@@ -587,7 +594,9 @@ def paper_for(q):
     folder = os.path.join(q.get('out') or m.OUT, 'Print'); os.makedirs(folder, exist_ok=True)
     text = ' '.join(r['text'].strip() for r in q['design']['rows'] if r.get('text', '').strip()) or 'Design'
     safe = ''.join(c for c in text if c not in '/\\:*?"<>|' and ord(c) >= 32).strip('. ')[:60] or 'Design'
-    path = os.path.join(folder, safe + ' - print.pdf')
+    path = os.path.join(folder, safe + ' - print.pdf'); n = 2
+    while os.path.exists(path):   # an earlier page is never written over
+        path = os.path.join(folder, '%s - print %d.pdf' % (safe, n)); n += 1
     paper.sheet(path, text, [reply['dims'], reply['stats'], reply['steps']], blocks,
                 [shades(q['design'].get('colors'), i) for i in range(len(blocks))], q.get('brand', ''), q.get('logoJpg'))
     return {'path': path}

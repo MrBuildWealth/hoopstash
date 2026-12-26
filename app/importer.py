@@ -32,6 +32,17 @@ def spelled(part):
     part = re.sub(r'(?i)(?<![a-z])(one[ _-]*)?quarter(?=[ _-]*in)', '0.25', part)
     return re.sub(r'(?i)(?<![a-z])(one[ _-]*)?half(?=[ _-]*in)', '0.5', part)
 
+DAMAGED = 'That zip is damaged or is not really a zip. Download it again.'
+
+def opened(source):
+    """A zip, or None when it is broken: one bad pack inside must not lose the rest."""
+    try: return zipfile.ZipFile(source)
+    except Exception: return None
+
+def inside(z, i):
+    try: return opened(io.BytesIO(z.read(i)))
+    except Exception: return None
+
 def files(source):
     """(path parts, name, reader) for every file, without unpacking anything to disk."""
     def from_zip(z, prefix, depth):
@@ -39,12 +50,15 @@ def files(source):
             parts = [p for p in i.filename.split('/') if p not in ('', '.', '..')]
             if i.is_dir() or not parts or '__MACOSX' in parts or parts[-1].startswith('._') or i.file_size > 60_000_000: continue
             if parts[-1].lower().endswith('.zip') and depth < 2:
-                yield from from_zip(zipfile.ZipFile(io.BytesIO(z.read(i))), prefix + parts[:-1] + [parts[-1][:-4]], depth + 1)
+                z2 = inside(z, i)
+                if z2: yield from from_zip(z2, prefix + parts[:-1] + [parts[-1][:-4]], depth + 1)
             else:
                 yield prefix + parts[:-1], parts[-1], (lambda i=i, z=z: z.read(i))
     if os.path.isfile(source):
         if not source.lower().endswith('.zip'): raise ValueError('Drop a folder or a .zip file.')
-        yield from from_zip(zipfile.ZipFile(source), [os.path.basename(source)[:-4]], 0)
+        z = opened(source)
+        if not z: raise ValueError(DAMAGED)
+        yield from from_zip(z, [os.path.basename(source)[:-4]], 0)
         return
     top = os.path.basename(source.rstrip('/'))
     for d, dn, fn in os.walk(source):
@@ -55,7 +69,8 @@ def files(source):
             p = os.path.join(d, f)
             if f.startswith('.') or os.path.islink(p): continue
             if f.lower().endswith('.zip') and os.path.getsize(p) < 200_000_000:
-                yield from from_zip(zipfile.ZipFile(p), parts + [f[:-4]], 1)
+                z = opened(p)
+                if z: yield from from_zip(z, parts + [f[:-4]], 1)
             else:
                 yield parts, f, (lambda p=p: open(p, 'rb').read())
 
@@ -144,7 +159,8 @@ def scan(source):
             hint = 'lower' if re.search(r'(?<![a-z])(lower|lowercase|lc)(?![a-z])', last) else 'upper' if re.search(r'(?<![a-z])(upper|uppercase|caps?)(?![a-z])', last) else None
             c = character(tok, hint)
             if not c: continue
-            raw = data()
+            try: raw = data()
+            except Exception: continue   # one damaged letter does not lose the font
             if not 512 < len(raw) < MAX_FILE: continue
             hit += 1
             sizes[size].setdefault(c, raw)
@@ -168,7 +184,7 @@ def why_nothing(seen, other):
     return 'No embroidery files in there.'
 
 def clean_name(name):
-    return ''.join(c for c in name if c not in '/\\:' and ord(c) >= 32).strip('. ')[:60]
+    return ''.join(c for c in name if c not in '/\\:*?"<>|' and ord(c) >= 32).strip('. ')[:60]
 
 def install(font, dest):
     """Copy one scanned font to <dest>/<size>/<codepoint>.dst. Returns the number of sizes."""

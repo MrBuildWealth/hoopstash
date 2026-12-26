@@ -1,5 +1,7 @@
 # Hoopstash
 
+**Free. You need a Mac or Windows computer, not a phone.** **[Download Hoopstash](https://github.com/MrBuildWealth/hoopstash/archive/refs/heads/trunk.zip)**, unzip it, then follow the steps below.
+
 The embroidery fonts and designs you already own, in one place. Type a name, see it in your fonts, move letters, add designs, and save a DST file.
 
 It is a program on your own computer. Nothing is uploaded. There is no account. Click **Your name and logo**, top left, to make it yours: your name and logo show on the screen, in the Dock while it is open, and on the pages you print.
@@ -10,17 +12,17 @@ The first time it opens, it asks you to agree to [a few plain terms](TERMS.md).
 
 ## Install it
 
-On this page press the green **Code** button, then **Download ZIP**, and unzip it.
+Press [Download](https://github.com/MrBuildWealth/hoopstash/archive/refs/heads/trunk.zip) and unzip it. On Windows, right-click the ZIP, choose **Extract All**, and open the new folder.
 
 **Mac**
 1. Double-click `Install Hoopstash.command`.
-2. The first time, the Mac may refuse because it came from the internet: open System Settings, Privacy & Security, scroll down and press **Open Anyway**. Then double-click it again if it did not start.
-3. It builds the program (about a minute) and opens it. It is now in the Applications folder inside your home folder, with its own icon and window. You can throw the download away.
+2. The Mac will likely say it could not check the file. Press **Done** (not Move to Trash). Open System Settings, Privacy & Security, scroll down, press **Open Anyway** and enter your password. If it asks to use your Downloads folder, press **Allow**.
+3. It builds the program (about a minute) and opens it. It is now in the Applications folder inside your home folder, or press Command-Space and type Hoopstash. You can throw the download away.
 
-If it says developer tools or Python are missing, open Terminal, run `xcode-select --install`, then try again.
+If a box asks to install developer tools, press **Install**, wait until it finishes (10 minutes or more), then double-click `Install Hoopstash.command` again.
 
 **Windows**
-1. Install [Python](https://www.python.org/downloads/) and tick *Add python.exe to PATH*.
+1. Get [Python](https://www.python.org/downloads/): press the Download button, open the file and install it. If it offers *Add python.exe to PATH*, tick it.
 2. Double-click `Install Hoopstash.bat`. If Windows warns you, press *More info*, then *Run anyway*.
 3. Hoopstash is on your Desktop and in the Start menu, and opens in its own window.
 

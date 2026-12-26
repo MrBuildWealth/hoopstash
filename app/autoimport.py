@@ -8,6 +8,24 @@ WATCH = []   # the folders you chose (start.py fills this in)
 DEST = os.path.join(m.MINE, 'designs')
 STATE = os.path.join(m.MINE, 'imported.json')
 MAX_ZIP = 400_000_000; MAX_DST = 6_000_000
+MAX_KEPT = 500_000_000; MAX_DESIGNS = 8000   # what one purchase may unpack to
+
+def safe(name):
+    """A folder or file name from a stranger's zip that cannot step outside, on any computer."""
+    return re.sub(r'[\\/:*?"<>|\x00-\x1f]+', '-', name).strip(' .')[:80].rstrip(' .')
+
+def place(folder, stem, data):
+    """Write one design. A different design already under that name is kept, and this one is numbered."""
+    n = 1
+    while True:
+        target = os.path.join(folder, '%s.dst' % (stem if n == 1 else '%s %d' % (stem, n)))
+        if not os.path.exists(target):
+            with open(target + '.part', 'wb') as fh: fh.write(data)
+            os.replace(target + '.part', target)
+            return
+        with open(target, 'rb') as fh:
+            if fh.read() == data: return
+        n += 1
 
 _lock = threading.Lock(); _done = []; _busy = False
 
@@ -40,7 +58,7 @@ def pack_name(path):
     s = os.path.basename(path)[:-4]
     s = re.sub(r'(?i)[-_ ]?\d{8}t\d+z[-_ ]?\d*[-_ ]?\d*|[_ ]?\d{10,}[_ ]?(pattern)?|\(\d+\)|[_]+', ' ', s)
     s = re.sub(r'(?i)\b(dst|files?|formats?|download(ed)?)\b', ' ', s)
-    return ' '.join(s.split()).strip(' -') or 'New purchase'
+    return safe(' '.join(s.split()).strip(' -')) or 'New purchase'
 
 def have():
     """(file name, size) of every design already on the shelf, so a design is never added twice."""
@@ -50,7 +68,7 @@ def one(path, seen):
     """Bring one zip in. Returns {pack, count, font} or None when it holds nothing new."""
     try: fonts, _, _ = importer.scan(path)
     except Exception: fonts = {}
-    new = []; lettered = 0
+    new = []; lettered = 0; kept = 0
     for parts, f, read in importer.files(path):
         if not f.lower().endswith('.dst'): continue
         stem = f[:-4]
@@ -63,19 +81,21 @@ def one(path, seen):
         k = (f.lower(), len(data))
         if k in seen: continue
         seen.add(k); new.append((parts, f, data))
+        kept += len(data)
+        if kept > MAX_KEPT or len(new) >= MAX_DESIGNS: break
     out = {'pack': pack_name(path), 'count': 0, 'font': path if fonts else None}
     if new:
         here = os.path.join(DEST, out['pack'])
         for parts, f, data in new:
-            sub = [re.sub(r'[\\/:]+', '-', x).strip() for x in parts[1:] if x.strip()]
-            sub = [x for x in sub if x.lower() != out['pack'].lower()]
+            sub = [safe(x) for x in parts[1:]]
+            sub = [x for x in sub if x and x.lower() != out['pack'].lower()]
             folder = os.path.join(here, *sub[-2:]) if sub else here
-            os.makedirs(folder, exist_ok=True)
-            target = os.path.join(folder, f)
-            if not os.path.exists(target):
-                with open(target + '.part', 'wb') as fh: fh.write(data)
-                os.replace(target + '.part', target)
-        out['count'] = len(new)
+            try:   # one odd name must not lose the rest of the purchase
+                os.makedirs(folder, exist_ok=True)
+                place(folder, safe(f[:-4]) or 'design', data)
+                out['count'] += 1
+            except OSError:
+                pass
     return out if (out['count'] or out['font']) else None
 
 def stamp():

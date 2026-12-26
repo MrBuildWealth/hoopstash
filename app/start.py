@@ -9,7 +9,7 @@ Documents/Hoopstash. Close this window to stop it.
 A contribution to the community by MrBuildWealth, https://mrbuildwealth.com
 Use it however you like, and put your own name and logo on it.
 """
-import os, sys, json, time, base64, string, hashlib, threading, subprocess, urllib.parse, urllib.request, webbrowser
+import os, sys, json, time, base64, socket, string, hashlib, threading, subprocess, urllib.parse, urllib.request, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 if sys.stdout is None:   # started without a black window (pythonw)
@@ -70,7 +70,8 @@ def use(chosen):
 
 def too_wide(path):
     real = os.path.realpath(path)
-    return real == os.path.realpath(HOME) or os.path.dirname(real) == real
+    home = os.path.realpath(HOME)
+    return os.path.dirname(real) == real or home == real or home.startswith(real.rstrip(os.sep) + os.sep)
 
 
 def browse(path):
@@ -240,6 +241,18 @@ def running(address):
         return False
 
 
+def taken(port):
+    """Whether something already listens there. Cheap on every computer, unlike knocking on a closed port."""
+    with socket.socket() as s:
+        if os.name != 'nt':
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(('127.0.0.1', port))
+            return False
+        except OSError:
+            return True
+
+
 def open_window(address):
     '''A window with no tabs or address bar (Edge or Chrome); otherwise the usual browser.'''
     for base in (os.environ.get('ProgramFiles(x86)'), os.environ.get('ProgramFiles'), os.environ.get('LocalAppData')):
@@ -273,9 +286,9 @@ def main():
     show_it = open_window if window else webbrowser.open
     quiet = bool(os.environ.get('HOOPSTASH_QUIET'))
     first = int(os.environ.get('HOOPSTASH_PORT') or 6260)
-    ports = ['http://127.0.0.1:%d/' % p for p in range(first, first + 10)]
-    for address in ports:   # already open: just show it
-        if running(address):
+    for port in range(first, first + 10):   # already open: just show it
+        address = 'http://127.0.0.1:%d/' % port
+        if taken(port) and running(address):
             print('Hoopstash is open at %s' % address, flush=True)
             if not quiet:
                 show_it(address)

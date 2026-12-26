@@ -113,6 +113,9 @@ def inches(path):
     with open(path, 'rb') as f:
         head = f.read(512).decode('latin-1')
     v = {k: int(n) for k, n in re.findall(r'([+-][XY]):\s*(\d+)', head)}
+    if len(v) < 4:   # no size written in the file: measure its stitches
+        x0, y0, x1, y1 = m.box(m.read(path))
+        return (x1 - x0) / 254, (y1 - y0) / 254
     return (v['+X'] + v['-X']) / 254, (v['+Y'] + v['-Y']) / 254
 
 def groups(entries):

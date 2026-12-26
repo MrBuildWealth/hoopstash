@@ -5,7 +5,18 @@ import cutout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.join(HERE, 'fonts')   # fonts/<family>/<size>/<codepoint hex>.dst
-OUT = os.path.join(os.path.expanduser('~'), 'Documents', 'Hoopstash')
+def documents():
+    """The Documents folder the person actually sees. Windows may have moved it into OneDrive."""
+    if os.name == 'nt':
+        try:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as k:
+                return os.path.expandvars(winreg.QueryValueEx(k, 'Personal')[0])
+        except OSError:
+            pass
+    return os.path.join(os.path.expanduser('~'), 'Documents')
+
+OUT = os.path.join(documents(), 'Hoopstash')
 # fonts added in the app live here, so they stay after a restart and after the app is updated
 MINE = os.environ.get('HOOPSTASH_HOME') or os.path.join(os.path.expanduser('~'), '.hoopstash')
 
