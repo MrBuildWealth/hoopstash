@@ -201,13 +201,18 @@ p.blurb{color:var(--soft);margin-bottom:8px;font-size:12px}
 .brandpic{display:flex;align-items:center;justify-content:center;min-height:110px;margin:10px 0;border:1px dashed var(--edge);border-radius:12px;color:var(--soft);padding:10px}
 .brandpic img{max-height:120px;max-width:100%}
 #brandfield{width:100%;box-sizing:border-box;font-size:17px;padding:9px 11px;border:1px solid var(--edge);border-radius:10px}
+#addbox.narrow{width:min(500px,100%)}
+#addBody{margin-top:10px}
+#addBody>div>.blurb:first-child{margin-top:0}
+.brandpic{cursor:pointer}
+.brandpic:hover{border-color:var(--accent);color:var(--accent)}
 #terms{position:fixed;inset:0;z-index:100;background:rgba(20,24,40,.55);display:flex;align-items:center;justify-content:center;padding:16px}
 #terms>div{background:#fff;border-radius:18px;padding:22px 26px;width:460px;max-width:100%;max-height:92vh;overflow:auto;box-shadow:0 20px 60px rgba(20,24,40,.3)}
 #terms h2{margin:0 0 12px;font:700 20px var(--round)}
 #terms p{margin:0 0 10px;line-height:1.45}
-#terms .act{width:100%;padding:11px;margin-top:4px}
+#terms .act{width:100%;height:44px;padding:0;margin-top:6px;font-size:15px}
 #terms .blurb{text-align:center;margin:12px 0 0}
-#terms a{color:var(--accent)}
+#terms a{color:var(--accent);font-weight:600}
 </style></head><body>
 <div id="top"><div id="brand"><button id="brandname" class="empty">Your name and logo</button><span id="brandhint">Click to add yours</span></div>
   <button class="act plain" id="hoopbtn" title="The size of the hoop you sew on">Hoop</button>
@@ -263,7 +268,7 @@ const $ = id => document.getElementById(id);
 const cards = {}; let seq = 0, timer = null, later = null, wanted = 0, queue = [], waiting = null;
 // the page talks to the little program running on this computer (start.py)
 const call = q => fetch('/rpc', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Hoopstash': '1'}, body: JSON.stringify(q)})
-  .then(r => r.json()).catch(() => ({id: q.id, cmd: q.cmd, family: q.family, size: q.size, text: q.text, error: 'The studio is not running. Start it again.'}));
+  .then(r => r.json()).catch(() => ({id: q.id, cmd: q.cmd, family: q.family, size: q.size, text: q.text, error: 'It has stopped running. Open it again.'}));
 const send = q => { if (q.cmd === 'pick') return pickFont(); call(q).then(r => window.onPy(r)); };
 const name = () => ((rows[cur] && rows[cur].text) || '').trim();   // the words in the box being worked on
 const store = {get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
@@ -1048,6 +1053,10 @@ function onShelf(r) {
   $('cover').hidden = !r.cover;
   $('count').textContent = r.total + (r.total === 1 ? ' design' : ' designs');
   $('more').style.display = shown < r.total ? '' : 'none';
+  if (!r.total && !$('find').value && !$('pack').value) {   // nothing yet: say what to do
+    const add = el('button', 'act', 'Choose your folder'); add.onclick = () => showFolders(); add.style.marginTop = '10px';
+    $('count').textContent = 'No designs yet. Show me where your DST files are.'; $('count').append(el('br'), add);
+  }
 }
 
 $('more').onclick = () => ask(true);
@@ -1108,6 +1117,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('adder')
 let found = null;
 function adder(title, body, canAdd) {
   $('addTitle').textContent = title; $('addBody').textContent = ''; if (body) $('addBody').append(body);
+  $('addbox').classList.toggle('narrow', title === 'My folders' || title === 'Your name and logo' || title === 'Your logo');
   $('addCancel').textContent = 'Cancel'; $('addGo').style.display = canAdd ? '' : 'none'; $('addGo').disabled = false; $('adder').classList.add('on');
 }
 function offer(path) {
@@ -1345,7 +1355,7 @@ const TERMS = [
   ['Your files stay on your computer.', 'Nothing is uploaded or collected. Keep your own backup.'],
   ['No support is promised.', 'If you do not agree with these terms, do not use it.']];
 function showTerms(next) {
-  const veil = el('div'), box = el('div'), agree = el('button', 'act', 'I agree'), from = el('p', 'blurb', 'A free gift from MrBuildWealth: '), site = el('a', '', 'mrbuildwealth.com');
+  const veil = el('div'), box = el('div'), agree = el('button', 'act', 'I agree'), from = el('p', 'blurb', 'A free gift from '), site = el('a', '', 'MrBuildWealth');
   veil.id = 'terms'; box.append(el('h2', '', 'Before you start'));
   for (const [head, text] of TERMS) { const line = el('p'); line.append(el('b', '', head + ' '), text); box.append(line); }
   site.href = 'https://mrbuildwealth.com'; site.target = '_blank'; site.rel = 'noopener'; from.append(site);
@@ -1369,7 +1379,7 @@ async function showFolders(first) {
   add.onclick = () => browseIn(null, async path => { await call({cmd: 'setfolders', folders: chosen.concat(path)}); refreshShelf(); showFolders(); });
   box.append(list, add);
   if (first) box.append(el('p', 'blurb', 'Your own name and logo go at the top left, any time.'));
-  adder('My folders', box, false); $('addCancel').textContent = 'Done';
+  adder('My folders', box, false); $('addCancel').textContent = first && !chosen.length ? 'Skip for now' : 'Done';
 }
 function refreshShelf() { shown = 0; if (tab === 'designs') ask(false); setTimeout(look, 300); setTimeout(look, 4000); setTimeout(look, 12000); }
 // look through folders; onFolder takes a folder, onFile (when given) takes a zip or one design
@@ -1422,7 +1432,7 @@ function showBrand() {
   if (!brand && !logo) b.textContent = 'Your name and logo';
   b.classList.toggle('empty', !brand && !logo);
   $('brandhint').textContent = brand || logo ? 'Click to change it' : 'Click to add yours';
-  document.title = brand || 'Embroidery studio';
+  document.title = brand || 'My embroidery files';
   const icon = url => { $('tabicon').href = url || '/icon.ico'; window.webkit?.messageHandlers?.brand?.postMessage(url); };   // the Mac program puts it in the Dock
   logo ? picture(logo).then(img => icon(drawn(img, 512, 512, white(512, 512, true)).toDataURL('image/png'))) : icon('');
 }
@@ -1447,9 +1457,10 @@ function editBrand() {
   name.id = 'brandfield'; name.value = brand; name.maxLength = 40; name.placeholder = 'Your name or business';
   name.oninput = () => { brand = name.value.trim(); showBrand(); keepBrand(); };
   name.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') $('addCancel').click(); };
-  if (logo) { const i = el('img'); i.src = logo; pic.append(i); } else pic.textContent = 'Drag your logo here';
+  if (logo) { const i = el('img'); i.src = logo; pic.append(i); } else pic.textContent = 'Click or drag your logo here';
   file.type = 'file'; file.accept = 'image/*'; file.style.display = 'none'; file.onchange = () => file.files[0] && takeLogo(file.files[0]);
-  pick.onclick = () => file.click();
+  pick.onclick = pic.onclick = () => file.click();
+  pic.title = 'Click to choose a picture, or drag one here';
   box.append(name, pic, pick, file);
   if (logo) { const off = el('button', 'act plain', 'Remove logo'); off.style.marginLeft = '8px'; off.onclick = () => { logo = ''; keepBrand({logo: ''}); showBrand(); editBrand(); }; box.append(off); }
   adder('Your name and logo', box, false); $('addCancel').textContent = 'Done';

@@ -1,6 +1,6 @@
 # Hoopstash
 
-The embroidery fonts and designs you already own, in one studio. Type a name, see it in your fonts, move letters, add designs, and save a DST file.
+The embroidery fonts and designs you already own, in one place. Type a name, see it in your fonts, move letters, add designs, and save a DST file.
 
 It is a program on your own computer. Nothing is uploaded. There is no account. Click **Your name and logo**, top left, to make it yours: your name and logo show on the screen, in the Dock while it is open, and on the pages you print.
 
