@@ -1,5 +1,5 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><!-- A gift from MrBuildWealth, https://mrbuildwealth.com --><link rel="icon" id="tabicon" href="/icon.ico">
+<html><head><meta charset="utf-8"><!-- A contribution to the community by MrBuildWealth, https://mrbuildwealth.com --><link rel="icon" id="tabicon" href="/icon.ico">
 <style>
 :root{--ink:#1c2333;--soft:#6b7285;--line:#e2e5ec;--edge:#cfd4df;--table:#eef0f4;--accent:#3d47c4;--tint:#eef0fd;--r:9px;--round:ui-rounded,-apple-system,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -1355,7 +1355,7 @@ const TERMS = [
   ['Your files stay on your computer.', 'Nothing is uploaded or collected. Keep your own backup.'],
   ['No support is promised.', 'If you do not agree with these terms, do not use it.']];
 function showTerms(next) {
-  const veil = el('div'), box = el('div'), agree = el('button', 'act', 'I agree'), from = el('p', 'blurb', 'A free gift from '), site = el('a', '', 'MrBuildWealth');
+  const veil = el('div'), box = el('div'), agree = el('button', 'act', 'I agree'), from = el('p', 'blurb', 'A contribution to the community by '), site = el('a', '', 'MrBuildWealth');
   veil.id = 'terms'; box.append(el('h2', '', 'Before you start'));
   for (const [head, text] of TERMS) { const line = el('p'); line.append(el('b', '', head + ' '), text); box.append(line); }
   site.href = 'https://mrbuildwealth.com'; site.target = '_blank'; site.rel = 'noopener'; from.append(site);

@@ -6,7 +6,7 @@ Documents/Hoopstash. Close this window to stop it.
 
 --window opens it in a window of its own (the Windows shortcut does this).
 
-A gift from MrBuildWealth, https://mrbuildwealth.com
+A contribution to the community by MrBuildWealth, https://mrbuildwealth.com
 Use it however you like, and put your own name and logo on it.
 """
 import os, sys, json, time, base64, string, hashlib, threading, subprocess, urllib.parse, urllib.request, webbrowser

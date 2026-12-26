@@ -63,4 +63,4 @@ No claim is made to the name "Hoopstash". Call your copy whatever you like.
 
 ## License
 
-MIT: free to use, change and share. See [LICENSE](LICENSE). Gifted by [MrBuildWealth](https://mrbuildwealth.com).
+MIT: free to use, change and share. See [LICENSE](LICENSE). A contribution to the community by [MrBuildWealth](https://mrbuildwealth.com).

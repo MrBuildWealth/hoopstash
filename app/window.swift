@@ -1,5 +1,5 @@
 // Hoopstash's own window on a Mac. The installer builds it on your computer: it runs start.py and shows it.
-// A gift from MrBuildWealth, https://mrbuildwealth.com
+// A contribution to the community by MrBuildWealth, https://mrbuildwealth.com
 import Cocoa
 import WebKit
 

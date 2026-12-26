@@ -12,4 +12,4 @@ If you do not agree, do not use it.
 
 The code itself is shared under the [MIT license](LICENSE).
 
-A free gift from [MrBuildWealth](https://mrbuildwealth.com).
+A contribution to the community by [MrBuildWealth](https://mrbuildwealth.com).
