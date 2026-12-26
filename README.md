@@ -2,18 +2,37 @@
 
 The embroidery fonts and designs you already own, in one studio. Type a name, see it in your fonts, move letters, add designs, and save a DST file.
 
-It runs on your own computer, in your web browser. Nothing is uploaded. There is no account.
+It is a program on your own computer. Nothing is uploaded. There is no account. Click **Your name**, top left, to put your own name or brand on it.
 
 ![Hoopstash](docs/screen.jpg)
 
-## Start it
+## Install it
 
-1. On this page press the green **Code** button, then **Download ZIP**, and unzip it.
-2. **Mac:** double-click `Start Hoopstash.command`.
-   The first time, the Mac may refuse because it came from the internet: open System Settings, Privacy & Security, scroll down and press **Open Anyway**. If it says Python is missing, open Terminal, run `xcode-select --install`, and try again.
-3. **Windows:** install [Python](https://www.python.org/downloads/) (tick *Add python.exe to PATH*), then double-click `Start Hoopstash.bat`. If Windows warns you, press *More info*, then *Run anyway*.
+On this page press the green **Code** button, then **Download ZIP**, and unzip it.
 
-Your browser opens. Leave the small black window open while you use it; close it to stop.
+**Mac**
+1. Double-click `Install Hoopstash.command`.
+2. The first time, the Mac may refuse because it came from the internet: open System Settings, Privacy & Security, scroll down and press **Open Anyway**.
+3. It builds the program (about a minute) and opens it. It is now in the Applications folder inside your home folder, with its own icon and window. You can throw the download away.
+
+If it says developer tools or Python are missing, open Terminal, run `xcode-select --install`, then try again.
+
+**Windows**
+1. Install [Python](https://www.python.org/downloads/) and tick *Add python.exe to PATH*.
+2. Double-click `Install Hoopstash.bat`. If Windows warns you, press *More info*, then *Run anyway*.
+3. Hoopstash is on your Desktop and in the Start menu, and opens in its own window.
+
+**Just want to try it first?** Double-click `Start Hoopstash` instead. It opens in your web browser and installs nothing.
+
+## Or give it to your AI
+
+Paste this to an AI that can work on your computer, such as Claude Code:
+
+```
+Get https://github.com/MrBuildWealth/hoopstash, read its README, and install it on this computer as a program
+(run app/install.py with Python 3). If the install fails, fix it for this computer. Keep it local: never upload
+my fonts or designs anywhere. Then ask me what I would like changed.
+```
 
 ## Use it
 
@@ -33,7 +52,12 @@ A plain alphabet, *Starter Block*, comes with it so you can try it before adding
 - Test sew on scrap before you sew on anything you care about. No promise is made about how a file sews.
 - Fonts and designs you buy come with their seller's terms. Hoopstash gives you no rights to them.
 - Built and tried on a Mac. Windows has not been tried yet.
+- To remove it: delete the Hoopstash app (Mac) or shortcuts (Windows), and the `.hoopstash` folder if you also want its copies of your packs gone.
+
+## The name
+
+No claim is made to the name "Hoopstash". Call your copy whatever you like.
 
 ## License
 
-MIT: free to use, change and share. See [LICENSE](LICENSE).
+MIT: free to use, change and share. See [LICENSE](LICENSE). Gifted by MrBuildWealth.

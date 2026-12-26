@@ -163,7 +163,7 @@ def scan(source):
 def why_nothing(seen, other):
     if seen: return 'There are %d design files in there, but their names are not letters or numbers, so it looks like pictures or designs, not a font.' % seen
     if other:
-        return ('No DST files in there. It only has %s files. Hoopstash needs DST: download the DST version from the seller, or ask them for it.'
+        return ('No DST files in there. It only has %s files. DST files are needed: download the DST version from the seller, or ask them for it.'
                 % ', '.join(sorted(other)))
     return 'No embroidery files in there.'
 

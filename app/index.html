@@ -1,5 +1,6 @@
 <!doctype html>
-<html><head><meta charset="utf-8"><style>
+<html><head><meta charset="utf-8"><link rel="icon" href="/icon.ico">
+<style>
 :root{--ink:#1c2333;--soft:#6b7285;--line:#e2e5ec;--edge:#cfd4df;--table:#eef0f4;--accent:#3d47c4;--tint:#eef0fd;--r:9px;--round:ui-rounded,-apple-system,sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
@@ -190,8 +191,15 @@ p.blurb{color:var(--soft);margin-bottom:8px;font-size:12px}
 #top{height:auto;min-height:58px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
 #info{height:auto;min-height:96px;max-height:40vh;flex-wrap:wrap}
 #readout{flex:1 1 280px}
+/* the spot for your own name or brand */
+#brand{position:relative;margin-right:4px}
+#brandname,#brandname:hover{font:700 21px var(--round);letter-spacing:-.01em;color:var(--ink);background:none;border:0;box-shadow:none;padding:2px 0;cursor:text;white-space:nowrap}
+#brandname.empty{font-size:15px;font-weight:600;color:var(--soft);border:1px dashed var(--edge);border-radius:9px;padding:6px 12px}
+#brandbox{font:700 17px var(--round);width:190px;padding:5px 9px;border:1px solid var(--accent);border-radius:9px}
+#brandhint{display:none;position:absolute;left:0;top:calc(100% + 6px);white-space:nowrap;background:var(--ink);color:#fff;font-size:12px;border-radius:8px;padding:6px 10px;z-index:20}
+#brand:hover #brandname+#brandhint{display:block}
 </style></head><body>
-<div id="top"><b>Hoopstash</b>
+<div id="top"><div id="brand"><button id="brandname" class="empty">Your name</button><span id="brandhint">Click to put your name or brand here</span></div>
   <button class="act plain" id="hoopbtn" title="The size of the hoop you sew on">Hoop</button>
   <div id="hooppop" hidden><div id="hoopbar"><select id="hoopPick"></select>
     <input id="hw" type="number" min="20" max="1000" step="1" title="Width of the sewing area in millimetres"><span>&times;</span><input id="hh" type="number" min="20" max="1000" step="1" title="Height of the sewing area in millimetres"><span>mm</span>
@@ -245,7 +253,7 @@ const $ = id => document.getElementById(id);
 const cards = {}; let seq = 0, timer = null, later = null, wanted = 0, queue = [], waiting = null;
 // the page talks to the little program running on this computer (start.py)
 const call = q => fetch('/rpc', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Hoopstash': '1'}, body: JSON.stringify(q)})
-  .then(r => r.json()).catch(() => ({id: q.id, cmd: q.cmd, family: q.family, size: q.size, text: q.text, error: 'Hoopstash is not running. Start it again.'}));
+  .then(r => r.json()).catch(() => ({id: q.id, cmd: q.cmd, family: q.family, size: q.size, text: q.text, error: 'The studio is not running. Start it again.'}));
 const send = q => { if (q.cmd === 'pick') return pickFont(); call(q).then(r => window.onPy(r)); };
 const name = () => ((rows[cur] && rows[cur].text) || '').trim();   // the words in the box being worked on
 const store = {get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
@@ -1049,7 +1057,7 @@ $('make').onclick = () => {
   const big = [$('warn').textContent, riskSaid].filter(Boolean).join('\n'); if (big && !confirm(big + '\n\nSave the file anyway?')) { return; }
   $('make').disabled = true; send({cmd: 'save', id: ++seq, design: design(), out: window.OUT || null}); };
 
-// ---------------------------------------------------------------- saved designs: every file Hoopstash saves keeps its design, so it opens again with every letter where it was
+// ---------------------------------------------------------------- saved designs: every saved file keeps its design, so it opens again with every letter where it was
 $('saved').onclick = () => { adder('Saved designs', el('p', '', 'Looking\u2026'), false); send({cmd: 'recent', id: ++seq, out: window.OUT || null}); };
 function showSaved(r) {
   const list = el('div', 'savedgrid');
@@ -1325,8 +1333,8 @@ const short = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
 async function showFolders(first) {
   const got = await call({cmd: 'folders'}); chosen = got.folders || [];
   const box = el('div'), list = el('div'), add = el('button', 'act', chosen.length ? 'Add another folder' : 'Choose a folder');
-  box.append(el('p', 'blurb', first ? 'Where are your fonts and designs? Pick the folder. Hoopstash only reads it, and nothing leaves this computer.'
-    : 'Hoopstash looks in these folders. Zips in them are unpacked into its own folder.'));
+  box.append(el('p', 'blurb', first ? 'Where are your fonts and designs? Pick the folder. It is only read, and nothing leaves this computer.'
+    : 'These folders are looked through. Zips in them are unpacked into a separate folder.'));
   for (const f of chosen) {
     const line = el('p', '', f + '  '), off = el('button', 'act plain small', 'Remove');
     off.onclick = async () => { await call({cmd: 'setfolders', folders: chosen.filter(x => x !== f)}); refreshShelf(); showFolders(); };
@@ -1359,4 +1367,25 @@ $('foldbtn').onclick = () => showFolders();
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => { e.preventDefault(); adder('Add that', el('p', '', 'Use + Font, or put the file in one of your folders.'), false); });
 call({cmd: 'folders'}).then(got => { chosen = got.folders || []; if (!got.chosen) showFolders(true); });
+setInterval(() => fetch('/hello').catch(() => {}), 60000);   // lets the program know a window is still open
+// ---------------------------------------------------------------- your own name or brand, top left
+let brand = '';
+function showBrand() {
+  const b = $('brandname'); b.textContent = brand || 'Your name'; b.classList.toggle('empty', !brand);
+  $('brandhint').textContent = brand ? 'Click to change it' : 'Click to put your name or brand here';
+  document.title = brand || 'Embroidery studio';
+}
+$('brandname').onclick = () => {
+  const b = $('brandname'), box = el('input'); let done = false;
+  box.id = 'brandbox'; box.value = brand; box.maxLength = 40; box.placeholder = 'Your name or brand';
+  const end = keep => {
+    if (done) return; done = true;
+    if (keep) { brand = box.value.trim(); call({cmd: 'brand', name: brand}); }
+    box.replaceWith(b); showBrand();
+  };
+  box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); };
+  box.onblur = () => end(true);
+  b.replaceWith(box); box.focus(); box.select();
+};
+call({cmd: 'folders'}).then(got => { brand = got.brand || ''; showBrand(); });
 </script></body></html>

@@ -3,10 +3,16 @@
 
 It runs only on your computer. Nothing is uploaded anywhere. Your files are only read; what you make is saved in
 Documents/Hoopstash. Close this window to stop it.
+
+--window opens it in a window of its own (the Windows shortcut does this).
+
+A gift from MrBuildWealth. Use it however you like, and put your own name on it.
 """
-import os, sys, json, string, threading, subprocess, urllib.parse, webbrowser
+import os, sys, json, time, string, hashlib, threading, subprocess, urllib.parse, urllib.request, webbrowser
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
+if sys.stdout is None:   # started without a black window (pythonw)
+    sys.stdout = sys.stderr = open(os.devnull, 'w')
 if sys.version_info < (3, 8):
     sys.exit('Hoopstash needs Python 3.8 or newer. Get it from https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -20,14 +26,26 @@ CONFIG = os.path.join(m.MINE, 'config.json')
 HOME = os.path.expanduser('~')
 MAX_BODY = 8_000_000
 LOCK = threading.Lock()
+# says who is answering, so a copy running for another person on this computer is not taken for yours
+HELLO = b'Hoopstash ' + hashlib.sha1(m.MINE.encode('utf-8', 'surrogateescape')).hexdigest()[:12].encode()
+
+
+def settings():
+    try:
+        with open(CONFIG, encoding='utf-8') as fh:
+            return json.load(fh)
+    except (OSError, ValueError):
+        return {}
+
+
+def keep(**changes):
+    kept = dict(settings(), **changes)
+    with open(CONFIG, 'w', encoding='utf-8') as fh:
+        json.dump(kept, fh)
 
 
 def folders():
-    try:
-        with open(CONFIG, encoding='utf-8') as fh:
-            return [f for f in json.load(fh).get('folders', []) if os.path.isdir(f)]
-    except (OSError, ValueError):
-        return []
+    return [f for f in settings().get('folders', []) if os.path.isdir(f)]
 
 
 def use(chosen):
@@ -89,13 +107,15 @@ def show(path):
 def answer(q):
     cmd = q.get('cmd')
     if cmd == 'folders':
-        return {'folders': folders(), 'chosen': os.path.exists(CONFIG), 'saved': SAVED}
+        return {'folders': folders(), 'chosen': 'folders' in settings(), 'saved': SAVED, 'brand': settings().get('brand', '')}
+    if cmd == 'brand':
+        keep(brand=str(q.get('name') or '').strip()[:40])
+        return {'brand': settings()['brand']}
     if cmd == 'browse':
         return browse(q.get('path'))
     if cmd == 'setfolders':
         chosen = [os.path.abspath(f) for f in q.get('folders') or [] if os.path.isdir(f) and not too_wide(f)]
-        with open(CONFIG, 'w', encoding='utf-8') as fh:
-            json.dump({'folders': chosen}, fh)
+        keep(folders=chosen)
         use(chosen)
         shelf.index(True)
         return {'folders': chosen}
@@ -129,6 +149,7 @@ def rpc(text):
 class Door(BaseHTTPRequestHandler):
     """Only this computer, and only the Hoopstash page itself."""
     cards = b''
+    heard = 0   # requests so far, to know when nobody is using it
 
     def log_message(self, *a):
         pass
@@ -150,6 +171,12 @@ class Door(BaseHTTPRequestHandler):
         path = urllib.parse.urlsplit(self.path).path
         if not self.ours():
             return self.out(403, b'Not here.', 'text/plain')
+        Door.heard += 1
+        if path == '/hello':
+            return self.out(200, HELLO, 'text/plain')
+        if path == '/icon.ico':
+            with open(os.path.join(HERE, 'icon.ico'), 'rb') as fh:
+                return self.out(200, fh.read(), 'image/x-icon')
         if path in ('/', '/index.html'):
             with open(os.path.join(HERE, 'index.html'), 'rb') as fh:
                 return self.out(200, fh.read())
@@ -160,6 +187,7 @@ class Door(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self.ours() or self.path != '/rpc' or self.headers.get('X-Hoopstash') != '1':
             return self.out(403, b'{}', 'application/json')
+        Door.heard += 1
         size = int(self.headers.get('Content-Length') or 0)
         if not 0 <= size <= MAX_BODY:
             return self.out(413, b'{}', 'application/json')
@@ -175,12 +203,64 @@ def ready():
     Door.cards = ('var GROUPS = ' + json.dumps([group]) + ';').encode('utf-8')
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = os.name != 'nt'   # on Windows that would let two copies share one address
+    daemon_threads = True
+
+
+def running(address):
+    try:
+        direct = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        with direct.open(address + 'hello', timeout=1) as r:
+            return r.read(64) == HELLO
+    except (OSError, ValueError):
+        return False
+
+
+def open_window(address):
+    '''A window with no tabs or address bar (Edge or Chrome); otherwise the usual browser.'''
+    for base in (os.environ.get('ProgramFiles(x86)'), os.environ.get('ProgramFiles'), os.environ.get('LocalAppData')):
+        for exe in (r'Microsoft\Edge\Application\msedge.exe', r'Google\Chrome\Application\chrome.exe'):
+            full = base and os.path.join(base, exe)
+            if full and os.path.isfile(full):
+                subprocess.Popen([full, '--app=' + address])
+                return
+    webbrowser.open(address)
+
+
+def stop_when_done(server, window):
+    '''The program window closed: nothing keeps running behind it.'''
+    heard, silent = -1, 0
+    while True:
+        if window:   # no way to see the window close, so stop after half an hour of nobody asking
+            time.sleep(60)
+            silent = silent + 1 if Door.heard == heard else 0
+            heard = Door.heard
+            if silent >= 30:
+                server.shutdown()
+                return
+        else:   # the Mac program started us: leave when it does
+            time.sleep(2)
+            if os.getppid() == 1:
+                os._exit(0)
+
+
 def main():
-    ready()
+    window = '--window' in sys.argv[1:]
+    show_it = open_window if window else webbrowser.open
+    quiet = bool(os.environ.get('HOOPSTASH_QUIET'))
     first = int(os.environ.get('HOOPSTASH_PORT') or 6260)
+    ports = ['http://127.0.0.1:%d/' % p for p in range(first, first + 10)]
+    for address in ports:   # already open: just show it
+        if running(address):
+            print('Hoopstash is open at %s' % address, flush=True)
+            if not quiet:
+                show_it(address)
+            return
+    ready()
     for port in range(first, first + 10):
         try:
-            server = ThreadingHTTPServer(('127.0.0.1', port), Door)
+            server = Server(('127.0.0.1', port), Door)
             break
         except OSError:
             continue
@@ -188,9 +268,10 @@ def main():
         sys.exit('Hoopstash could not start. Is it already open?')
     address = 'http://127.0.0.1:%d/' % port
     print('Hoopstash is open at %s\nLeave this window open while you use it. Close it to stop.' % address, flush=True)
-    if not os.environ.get('HOOPSTASH_QUIET'):
-        threading.Timer(0.6, webbrowser.open, [address]).start()
-    server.daemon_threads = True
+    if not quiet:
+        threading.Timer(0.6, show_it, [address]).start()
+    if window or os.environ.get('HOOPSTASH_APP'):
+        threading.Thread(target=stop_when_done, args=(server, window), daemon=True).start()
     server.serve_forever()
 
 

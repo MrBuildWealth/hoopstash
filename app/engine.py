@@ -480,7 +480,7 @@ def inspect(path):
         out.append({'key': key, 'name': name, 'svg': pic, 'found': chars_in_words(chars), 'count': len(chars),
                     'sizes': ', '.join('%g in' % s for s in listed) or 'one size'})
     extra = ''
-    if other: extra = 'It also has %s files. Hoopstash only uses the DST ones.' % ', '.join(sorted(other))
+    if other: extra = 'It also has %s files. Only the DST ones are used.' % ', '.join(sorted(other))
     return {'fonts': out, 'extra': extra, 'path': path}
 
 def add(path, picks):
