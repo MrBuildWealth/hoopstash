@@ -484,6 +484,7 @@ function slider(box, label, obj, key, min, max, step, say, start) {
   input.oninput = () => { obj[key] = parseFloat(input.value); out.textContent = say(obj[key]); changed(); };
   line.append(el('label', '', label), input, out); box.append(line);
 }
+let redrawing = false;   // putting the cursor back after a redraw must not change what is picked
 function drawRows() {
   ensure();
   if (sliding) return;
@@ -496,6 +497,7 @@ function drawRows() {
     say.placeholder = i ? 'More words' : 'Type the name'; say.spellcheck = false;
     say.setAttribute('autocorrect', 'off'); say.setAttribute('autocomplete', 'off');
     say.onfocus = () => {   // the boxes change height when another is picked: wait for the mouse to lift, so nothing moves under it
+      if (redrawing) return;
       const go = () => { pickPiece(i); if (rows[i] && rows[i].text.trim() && !(sel && sel.r === i)) { sel = {kind: 'row', r: i}; overlay(); } say.scrollIntoView({block: 'nearest'}); };   // its box is its layer
       mouseDown ? window.addEventListener('pointerup', () => setTimeout(go), {once: true}) : go();
     };
@@ -551,7 +553,7 @@ function drawRows() {
     box.append(more);
     $('rowlist').append(box);
   });
-  if (at) focusPiece(Math.min(at[0], rows.length - 1), Math.min(at[1], rows[Math.min(at[0], rows.length - 1)].text.length));
+  if (at) { redrawing = true; focusPiece(Math.min(at[0], rows.length - 1), Math.min(at[1], rows[Math.min(at[0], rows.length - 1)].text.length)); redrawing = false; }
 }
 const selRow = () => sel && sel.r != null && rows[sel.r] ? sel.r : -1;
 
