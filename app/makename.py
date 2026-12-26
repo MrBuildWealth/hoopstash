@@ -228,20 +228,61 @@ def compose(text, font, script=False, swash=0):
     blocks, grouped = merge(lay(text, font, script, swash))
     return centre(blocks), grouped
 
+def touch(a, b, height):
+    """Where two neighbouring letters meet (or come closest): the point they are pinned at when a cursive word curves."""
+    pa = [(x, y) for bl in a for x, y, k in bl if k == 'st']; pb = [(x, y) for bl in b for x, y, k in bl if k == 'st']
+    lo = min(x for x, _ in pb) - 30; hi = max(x for x, _ in pa) + 30
+    pa = [p for p in pa if p[0] >= min(lo, hi - 60)]; pb = [p for p in pb if p[0] <= max(hi, lo + 60)]
+    reach = 8
+    while True:
+        grid = {}
+        for x, y in pb: grid.setdefault((x // reach, y // reach), []).append((x, y))
+        near = []
+        for x, y in pa:
+            for i in (-1, 0, 1):
+                for j in (-1, 0, 1):
+                    for u, v in grid.get((x // reach + i, y // reach + j), ()):
+                        d = math.hypot(x - u, y - v)
+                        if d <= reach: near.append((d, (x + u) / 2, (y + v) / 2))
+        if near or reach > 4000: break
+        reach *= 3
+    if not near: return (hi + lo) / 2, 0
+    closest = min(near)[0]
+    near = [(x, y) for d, x, y in near if d <= closest + 5]
+    _, at = min((abs(y - height), y) for _, y in near)   # a joining stroke sits low, not up among the loops
+    mine = [(x, y) for x, y in near if abs(y - at) <= 25]
+    return sum(x for x, _ in mine) / len(mine), sum(y for _, y in mine) / len(mine)
+
+def chain(letters, mid, r, height):
+    """Curve joined handwriting without stretching a stitch: each letter turns whole, pinned where it meets the one before."""
+    out = []; last = None; before = None
+    for l in letters:
+        lx0, _, lx1, _ = box(l); cx = (lx0 + lx1) / 2
+        t = (cx - mid) / r; c = math.cos(t); s = math.sin(t)
+        turn = lambda dx, dy, c=c, s=s: (dx * c + dy * s, dy * c - dx * s)
+        if before is None:
+            px, py = cx, 0; qx, qy = mid + r * s, r * c - r
+        else:
+            px, py = touch(before, l, height); qx, qy = last(px, py)
+        def move(x, y, turn=turn, px=px, py=py, qx=qx, qy=qy):
+            dx, dy = turn(x - px, y - py)
+            return qx + dx, qy + dy
+        out.append([[tuple(round(v) for v in move(x, y)) + (k,) for x, y, k in b] for b in l])
+        last = move; before = l
+    return out
+
 def arch(letters, curve, script):
     """Bend a row. curve: -100 (deep smile) .. 0 (straight) .. 100 (half circle arch)."""
     a = max(-100, min(100, curve)) / 100 * math.pi
     if abs(a) < 0.02: return letters
-    x0, _, x1, _ = box([b for l in letters for b in l])
+    x0, y0, x1, y1 = box([b for l in letters for b in l])
     mid = (x0 + x1) / 2; r = (x1 - x0) / a
+    if script: return chain(letters, mid, r, (y1 - y0) * 0.15)
     out = []
     for l in letters:
         lx0, _, lx1, _ = box(l); cx = (lx0 + lx1) / 2
         def move(x, y):
-            if script:   # joined letters bend as one piece so the joins stay closed
-                t = (x - mid) / r
-                return round(mid + (r + y) * math.sin(t)), round((r + y) * math.cos(t) - r)
-            t = (cx - mid) / r; dx = x - cx   # other letters stay true to shape and only turn
+            t = (cx - mid) / r; dx = x - cx   # every letter stays true to shape and only turns
             return (round(mid + r * math.sin(t) + dx * math.cos(t) + y * math.sin(t)),
                     round(r * math.cos(t) - r - dx * math.sin(t) + y * math.cos(t)))
         out.append([[move(x, y) + (k,) for x, y, k in b] for b in l])

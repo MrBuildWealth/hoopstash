@@ -124,6 +124,9 @@ p.blurb{color:var(--soft);margin-bottom:8px;font-size:12px}
 #news:empty{display:none}
 #news{background:#eef7f0;border:1px solid #c6e3d0;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;line-height:1.35}
 #news button{margin:4px 6px 0 0}
+#news span{display:block}
+#news>div+div{margin-top:8px}
+#news>button{margin-top:10px}
 /* ---- the right side: words and what each row is */
 #side{width:290px;flex:none;background:#fff;border-left:1px solid var(--line);overflow:auto;padding:14px 14px 30px}
 #side h4{font:700 14px var(--round);margin:20px 0 8px}
@@ -189,8 +192,9 @@ p.blurb{color:var(--soft);margin-bottom:8px;font-size:12px}
 #addbox .fontbtn{margin-bottom:8px}
 /* a browser window can be any width */
 #top{height:auto;min-height:58px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
-#info{height:auto;min-height:96px;max-height:40vh;flex-wrap:wrap}
-#readout{flex:1 1 280px}
+#info{height:128px}
+#readout{flex:1 1 0}
+#tools{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;max-width:55%}
 /* the spot for your own name and logo */
 #brand{position:relative;margin-right:4px}
 #brandname,#brandname:hover{display:flex;align-items:center;gap:8px;font:700 21px var(--round);letter-spacing:-.01em;color:var(--ink);background:none;border:0;box-shadow:none;padding:2px 0;cursor:pointer;white-space:nowrap}
@@ -248,7 +252,7 @@ p.blurb{color:var(--soft);margin-bottom:8px;font-size:12px}
       <div id="zoombar"><button class="act plain small" id="snapbtn" title="Things line up with each other and the hoop centre while you drag. Hold Option to place freely.">Snap on</button>
         <button class="act plain small" id="zout" title="Zoom out">&minus;</button><button class="act plain small" id="zfit" title="Switch between a close look and the whole hoop">Whole hoop</button><button class="act plain small" id="zin" title="Zoom in">+</button></div></div>
     <div id="info">
-      <div id="readout"><div id="size"></div><div id="steps"></div><div id="stats"></div><div id="care" class="warn"></div><div id="risk" class="warn"></div><div id="warn"></div></div>
+      <div id="readout"><div id="size"></div><div id="warn"></div><div id="risk" class="warn"></div><div id="care" class="warn"></div><div id="steps"></div><div id="stats"></div></div>
       <div id="tools"><button class="act plain small" id="fit" hidden>Fit the hoop</button><button class="act plain small" id="arrange" title="Ready-made layouts for your words">Arrange for me</button><button class="act plain small" id="reset" title="Undo every move and turn">Put back</button><button class="act plain small" id="clear" title="Empty the board">Start over</button></div>
     </div>
   </section>
@@ -387,13 +391,16 @@ function drawHoopPick() {
   $('hoopbtn').textContent = 'Hoop ' + hoop.w + ' \u00d7 ' + hoop.h;
 }
 function setHoop(w, h, keep) {
+  const asked = [Math.round(w), Math.round(h)];
   w = Math.max(20, Math.min(1000, Math.round(w))); h = Math.max(20, Math.min(1000, Math.round(h)));
   if (!keep) remember();
   hoop = {w, h}; store.set('hoop', hoop);
-  if (!PRESETS.some(([, a, b]) => (a === w && b === h) || (a === h && b === w)) && !mine.some(m => (m.w === w && m.h === h) || (m.w === h && m.h === w))) {
+  const changedIt = w !== asked[0] || h !== asked[1];
+  if (!changedIt && !PRESETS.some(([, a, b]) => (a === w && b === h) || (a === h && b === w)) && !mine.some(m => (m.w === w && m.h === h) || (m.w === h && m.h === w))) {
     mine = [{w, h}, ...mine].slice(0, 8); store.set('myHoops', mine);   // a size typed once is there next time
   }
   drawHoopPick(); changed();
+  if (changedIt) $('done').textContent = 'A hoop can be 20 to 1000 mm, so this one is ' + w + ' \u00d7 ' + h + ' mm.';
 }
 $('hoopPick').onchange = () => { const v = $('hoopPick').value; if (v) { const [w, h] = v.split('x').map(Number); setHoop(w, h); } };
 $('hw').onchange = $('hh').onchange = () => setHoop(parseFloat($('hw').value) || hoop.w, parseFloat($('hh').value) || hoop.h);
@@ -933,18 +940,31 @@ function showIdeas(r) {
   adder('Arrangements', grid, false);
 }
 // ---- anything bought and downloaded shows up by itself
+let news = store.get('news', []);
+function drawNews() {
+  $('news').textContent = '';
+  const drop = b => { news = news.filter(x => x !== b); store.set('news', news); drawNews(); };
+  for (const b of news) {
+    const line = el('div');
+    if (b.count) {
+      line.append(el('span', '', 'New: ' + b.pack + ', ' + b.count + ' design' + (b.count === 1 ? '' : 's') + ' added. '));
+      const see = el('button', 'act plain small', 'Show them'); see.onclick = () => { setTab('designs'); $('find').value = b.pack; $('pack').value = ''; shown = 0; ask(false); drop(b); }; line.append(see);
+    }
+    if (b.font) { line.append(el('span', '', (b.count ? '' : 'New: ' + b.pack + '. ') + 'It has letters in it. ')); const add = el('button', 'act plain small', 'Add it as a font'); add.onclick = () => { drop(b); offer(b.font); }; line.append(add); }
+    const no = el('button', 'act plain small', 'OK'); no.onclick = () => drop(b); line.append(no);
+    $('news').append(line);
+  }
+  if (news.length > 1) { const all = el('button', 'act plain small', 'Dismiss all'); all.onclick = () => { news = []; store.set('news', news); drawNews(); }; $('news').append(all); }
+}
 function incoming(r) {
   for (const b of r.brought || []) {
     if (b.fresh) { shown = 0; if (tab === 'designs') ask(false); continue; }
-    const line = el('div');
-    if (b.count) line.append(el('span', '', 'New: ' + b.pack + ', ' + b.count + ' design' + (b.count === 1 ? '' : 's') + ' added. '));
-    if (b.count) { const see = el('button', 'act plain small', 'Show them'); see.onclick = () => { setTab('designs'); $('find').value = b.pack; $('pack').value = ''; shown = 0; ask(false); line.remove(); }; line.append(see); }
-    if (b.font) { line.append(el('span', '', (b.count ? '' : 'New: ' + b.pack + '. ') + 'It has letters in it. ')); const add = el('button', 'act plain small', 'Add it as a font'); add.onclick = () => { offer(b.font); line.remove(); }; line.append(add); }
-    const no = el('button', 'act plain small', 'OK'); no.onclick = () => line.remove(); line.append(no);
-    $('news').append(line);
+    news = news.filter(x => x.zip !== b.zip).concat({pack: b.pack, count: b.count, font: b.font, zip: b.zip}).slice(-6);
+    store.set('news', news); drawNews();
   }
   if ((r.brought || []).some(b => b.count)) { shown = 0; if (tab === 'designs') ask(false); }
 }
+drawNews();
 const look = () => send({cmd: 'incoming', id: ++seq});
 setInterval(look, 45000); window.addEventListener('focus', look); setTimeout(look, 2500);
 $('reset').onclick = () => { remember(); rows.forEach(r => { r.tweaks = {}; r.shift = {dx: 0, dy: 0}; r.turn = 0; }); extras.forEach(e => { e.dx = 0; e.dy = 0; e.turn = 0; }); zoom = {k: 1, x: 0, y: 0}; sel = null; drawRows(); drawExtras(); applying(); changed(); };
@@ -976,7 +996,8 @@ document.addEventListener('keydown', e => {
 // ---- designs from the shelf join the same board
 function take(d, path) {
   remember();
-  extras.push({path, sizes: d.sizes, name: d.name, dx: 0, dy: 0});
+  const above = !extras.length && rows.some(r => r.text.trim());
+  extras.push(Object.assign({path, sizes: d.sizes, name: d.name, dx: 0, dy: 0}, above ? {side: 'above'} : {}));
   sel = {kind: 'design', e: extras.length - 1};
   drawExtras(); drawRows(); applying(); changed();
 }
@@ -994,7 +1015,7 @@ function drawExtras() {
     line.append(el('label', '', 'Size'), pick); box.append(line);
     const mini = el('div', 'mini'), flip = el('button', 'act plain small', e.flip ? 'Mirrored' : 'Mirror'), twin = el('button', 'act plain small', 'Add a matching one');
     flip.onclick = () => { remember(); e.flip = !e.flip; drawExtras(); changed(); };
-    twin.onclick = () => { remember(); extras.push(Object.assign({}, e, {dx: -(e.dx || 0), dy: e.dy || 0, flip: !e.flip, side: e.side === 'left' ? 'right' : 'left'})); if (!e.side) e.side = 'right'; drawExtras(); changed(); };
+    twin.onclick = () => { remember(); extras.push(Object.assign({}, e, {dx: -(e.dx || 0), dy: e.dy || 0, flip: !e.flip, side: e.side === 'left' ? 'right' : 'left'})); if (e.side !== 'left' && e.side !== 'right') e.side = 'right'; drawExtras(); changed(); };
     mini.append(flip, twin); box.append(mini); if (sel && sel.kind === 'design' && sel.e === i) angleLine(box, sel); $('extralist').append(box);
   });
   tidy();
