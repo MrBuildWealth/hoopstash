@@ -1,0 +1,198 @@
+#!/usr/bin/env python3
+"""Hoopstash: the embroidery fonts and designs you own, in one studio, in your web browser.
+
+It runs only on your computer. Nothing is uploaded anywhere. Your files are only read; what you make is saved in
+Documents/Hoopstash. Close this window to stop it.
+"""
+import os, sys, json, string, threading, subprocess, urllib.parse, webbrowser
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+if sys.version_info < (3, 8):
+    sys.exit('Hoopstash needs Python 3.8 or newer. Get it from https://www.python.org/downloads/')
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import makename as m, shelf, engine, autoimport, starter   # noqa: E402
+
+BUILTIN = os.path.join(m.MINE, 'builtin')
+m.FONTS = BUILTIN
+SAVED = m.OUT
+CONFIG = os.path.join(m.MINE, 'config.json')
+HOME = os.path.expanduser('~')
+MAX_BODY = 8_000_000
+LOCK = threading.Lock()
+
+
+def folders():
+    try:
+        with open(CONFIG, encoding='utf-8') as fh:
+            return [f for f in json.load(fh).get('folders', []) if os.path.isdir(f)]
+    except (OSError, ValueError):
+        return []
+
+
+def use(chosen):
+    """Look for designs and packs in these folders."""
+    shelf.ROOTS[:] = list(chosen) + [os.path.join(m.MINE, 'designs'), SAVED]
+    autoimport.WATCH[:] = list(chosen)
+    state = autoimport.load()
+    state.setdefault('_started', 1)   # so the packs already in a folder are unpacked, not only new ones
+    state.pop('_stamp', None)
+    autoimport.save(state)
+
+
+def too_wide(path):
+    real = os.path.realpath(path)
+    return real == os.path.realpath(HOME) or os.path.dirname(real) == real
+
+
+def browse(path):
+    """The folders (and packs) inside one folder, for picking."""
+    if path == 'drives' and os.name == 'nt':
+        return {'path': 'drives', 'parent': None, 'dirs': [d + ':\\' for d in string.ascii_uppercase if os.path.exists(d + ':\\')], 'files': [], 'usable': False}
+    path = os.path.abspath(path or HOME)
+    if not os.path.isdir(path):
+        path = HOME
+    dirs, files = [], []
+    try:
+        for name in sorted(os.listdir(path), key=str.lower):
+            if name.startswith('.'):
+                continue
+            full = os.path.join(path, name)
+            if os.path.isdir(full):
+                dirs.append(full)
+            elif name.lower().endswith(('.zip', '.dst')):
+                files.append(full)
+    except OSError:
+        return {'path': path, 'parent': os.path.dirname(path), 'dirs': [], 'files': [], 'usable': False,
+                'error': 'Your computer did not let Hoopstash look in that folder.'}
+    parent = os.path.dirname(path)
+    if parent == path:
+        parent = 'drives' if os.name == 'nt' else None
+    return {'path': path, 'parent': parent, 'dirs': dirs, 'files': files, 'usable': not too_wide(path)}
+
+
+def show(path):
+    """Point at a saved file in Finder or Explorer; open a print page."""
+    real = os.path.realpath(path)
+    if not real.startswith(os.path.realpath(SAVED) + os.sep) or not os.path.isfile(real):
+        raise ValueError('That file is not one Hoopstash saved.')
+    pdf = real.lower().endswith('.pdf')
+    if os.name == 'nt':
+        os.startfile(real) if pdf else subprocess.Popen(['explorer', '/select,', real])
+    elif sys.platform == 'darwin':
+        subprocess.Popen(['open', real] if pdf else ['open', '-R', real])
+    else:
+        subprocess.Popen(['xdg-open', real if pdf else os.path.dirname(real)])
+    return {'path': real}
+
+
+def answer(q):
+    cmd = q.get('cmd')
+    if cmd == 'folders':
+        return {'folders': folders(), 'chosen': os.path.exists(CONFIG), 'saved': SAVED}
+    if cmd == 'browse':
+        return browse(q.get('path'))
+    if cmd == 'setfolders':
+        chosen = [os.path.abspath(f) for f in q.get('folders') or [] if os.path.isdir(f) and not too_wide(f)]
+        with open(CONFIG, 'w', encoding='utf-8') as fh:
+            json.dump({'folders': chosen}, fh)
+        use(chosen)
+        shelf.index(True)
+        return {'folders': chosen}
+    if cmd == 'reveal':
+        return show(q['path'])
+    if cmd == 'bring':
+        return engine.bring(q['path'])
+    q.pop('out', None)
+    if cmd in ('save', 'recent', 'open', 'mark', 'paper'):
+        q['out'] = SAVED
+    return engine.handle(q)
+
+
+def rpc(text):
+    q = {}
+    try:
+        q = json.loads(text)
+        with LOCK:
+            reply = answer(q)
+    except ValueError as e:
+        reply = {'error': str(e)}
+    except Exception as e:   # the page must always get an answer
+        reply = {'error': 'Something went wrong: %s' % e}
+    reply.update(id=q.get('id'), cmd=q.get('cmd'))
+    for k in ('family', 'size', 'text'):
+        if k in q:
+            reply[k] = q[k]
+    return json.dumps(reply).encode('utf-8')
+
+
+class Door(BaseHTTPRequestHandler):
+    """Only this computer, and only the Hoopstash page itself."""
+    cards = b''
+
+    def log_message(self, *a):
+        pass
+
+    def ours(self):
+        port = self.server.server_address[1]
+        return (self.headers.get('Host') or '') in ('127.0.0.1:%d' % port, 'localhost:%d' % port)
+
+    def out(self, code, body=b'', kind='text/html; charset=utf-8'):
+        self.send_response(code)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urllib.parse.urlsplit(self.path).path
+        if not self.ours():
+            return self.out(403, b'Not here.', 'text/plain')
+        if path in ('/', '/index.html'):
+            with open(os.path.join(HERE, 'index.html'), 'rb') as fh:
+                return self.out(200, fh.read())
+        if path == '/cards.js':
+            return self.out(200, Door.cards, 'application/javascript; charset=utf-8')
+        return self.out(404, b'Not here.', 'text/plain')
+
+    def do_POST(self):
+        if not self.ours() or self.path != '/rpc' or self.headers.get('X-Hoopstash') != '1':
+            return self.out(403, b'{}', 'application/json')
+        size = int(self.headers.get('Content-Length') or 0)
+        if not 0 <= size <= MAX_BODY:
+            return self.out(413, b'{}', 'application/json')
+        return self.out(200, rpc(self.rfile.read(size).decode('utf-8', 'replace')), 'application/json')
+
+
+def ready():
+    os.makedirs(SAVED, exist_ok=True)
+    os.makedirs(os.path.join(m.MINE, 'designs'), exist_ok=True)
+    starter.make(BUILTIN)
+    use(folders())
+    group = {'title': 'Starter', 'blurb': 'A plain alphabet that comes with Hoopstash.', 'cards': [engine.card(starter.NAME)]}
+    Door.cards = ('var GROUPS = ' + json.dumps([group]) + ';').encode('utf-8')
+
+
+def main():
+    ready()
+    first = int(os.environ.get('HOOPSTASH_PORT') or 6260)
+    for port in range(first, first + 10):
+        try:
+            server = ThreadingHTTPServer(('127.0.0.1', port), Door)
+            break
+        except OSError:
+            continue
+    else:
+        sys.exit('Hoopstash could not start. Is it already open?')
+    address = 'http://127.0.0.1:%d/' % port
+    print('Hoopstash is open at %s\nLeave this window open while you use it. Close it to stop.' % address, flush=True)
+    if not os.environ.get('HOOPSTASH_QUIET'):
+        threading.Timer(0.6, webbrowser.open, [address]).start()
+    server.daemon_threads = True
+    server.serve_forever()
+
+
+if __name__ == '__main__':
+    main()

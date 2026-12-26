@@ -1,0 +1,1362 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><style>
+:root{--ink:#1c2333;--soft:#6b7285;--line:#e2e5ec;--edge:#cfd4df;--table:#eef0f4;--accent:#3d47c4;--tint:#eef0fd;--r:9px;--round:ui-rounded,-apple-system,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font:13px -apple-system,sans-serif;background:var(--table);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.quiet{color:var(--soft);font-size:12px}
+.warn{color:#9a5200;font-size:12px}
+.warn:empty{display:none}
+select{font-size:13px;height:30px;padding:0 6px;border-radius:var(--r);border:1px solid var(--edge);background:#fff}
+input[type=number]{width:60px;height:30px;padding:0 8px;border:1px solid var(--edge);border-radius:var(--r);text-align:right}
+input[type=range]{accent-color:var(--accent)}
+input:focus-visible,select:focus-visible,button:focus-visible,.say:focus{border-color:var(--accent);outline:2px solid rgba(61,71,196,.35);outline-offset:0}
+button.act,.seg button{font-size:13px;height:32px;padding:0 12px;border:1px solid var(--edge);background:#fff;border-radius:var(--r);cursor:pointer;white-space:nowrap}
+button.act:hover,.seg button:hover{border-color:#aab0c4;background:#fafbff}
+button.act{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.act:hover{background:#333cac;border-color:#333cac}
+button.act:disabled{opacity:.35;cursor:default}
+button.plain{background:#fff;color:var(--ink);border-color:var(--edge);font-weight:400}
+button.plain:hover{background:#f5f6fb;border-color:#aab0c4}
+button.plain.lit,button.plain.on,.seg button.on{background:var(--tint);border-color:var(--accent);color:var(--accent);font-weight:600}
+button.small{font-size:12.5px;height:28px;padding:0 10px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.group{display:flex}
+.group>button{border-radius:0!important;margin-left:-1px}
+.group>button:first-child{border-radius:var(--r) 0 0 var(--r)!important;margin-left:0}
+.group>button:last-child{border-radius:0 var(--r) var(--r) 0!important}
+/* ---- top bar */
+#top{flex:none;height:58px;background:#fff;border-bottom:1px solid var(--line);padding:0 14px;display:flex;gap:10px;align-items:center;position:relative;z-index:5}
+#top>b{font:700 21px var(--round);letter-spacing:-.01em;margin-right:4px}
+#top .space{flex:1}
+#make{height:36px;padding:0 18px;font-size:14px}
+#hooppop{position:absolute;left:70px;top:52px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(28,35,51,.16);padding:12px;z-index:8}
+#hoopbar{display:flex;gap:6px;align-items:center;color:var(--soft)}
+#hoopbar select{max-width:220px}
+#views{display:flex}
+/* ---- three columns */
+#cols{flex:1;min-height:0;display:flex}
+#lib{width:318px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+#libTop{padding:12px 12px 8px;border-bottom:1px solid var(--line)}
+#tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--table);border-radius:10px;padding:3px}
+#tabs button{border:0;background:none;height:28px;border-radius:8px;cursor:pointer;color:var(--soft)}
+#tabs button.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(28,35,51,.14)}
+.find{display:flex;gap:6px;margin-top:8px}
+#q{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--edge);border-radius:var(--r)}
+#applying{margin-top:8px;font-size:12px;color:var(--soft);display:flex;gap:8px;align-items:center;min-height:20px}
+#jumps,#packs{display:flex;gap:4px;margin-top:6px;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)}
+#packs{flex-wrap:wrap;max-height:56px;-webkit-mask-image:none}
+#jumps:empty,#packs:empty{display:none}
+#jumps button,#packs button{flex:none;font-size:11.5px;height:24px;border:0;background:var(--table);border-radius:20px;padding:0 10px;cursor:pointer}
+#jumps button:hover,#packs button:hover{background:var(--tint)}
+#packs button.on{background:var(--accent);color:#fff}
+#libBody{flex:1;overflow:auto;padding:2px 12px 40px}
+#libBody h2{font:700 14px var(--round);margin:16px 0 8px}
+p.blurb{color:var(--soft);margin-bottom:8px;font-size:12px}
+#libBody p.blurb{display:none}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.card{background:#f6f7fa;border:1px solid transparent;border-radius:12px;padding:8px;cursor:pointer;text-align:left;display:block;width:100%}
+.card:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(61,71,196,.14)}
+.card.current{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent);background:var(--tint)}
+.pic{height:74px;display:flex;align-items:center;justify-content:center}
+.pic svg{width:100%;height:100%}
+.pic.no{color:#a33;text-align:center;white-space:pre-line;font-size:12px}
+.card h3{font-size:11.5px;font-weight:500;color:var(--soft);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.words,.parts,.card .warn{display:none}
+.design select{margin-top:6px;width:100%;font-size:12px}
+.wrap{position:relative;display:flex;min-width:0}
+.hide{position:absolute;top:5px;right:5px;font-size:11px;border:0;background:#fff;color:var(--soft);border-radius:6px;padding:1px 6px;cursor:pointer;opacity:0}
+.wrap:hover .hide{opacity:.8}
+.hide:hover{opacity:1!important;color:#b3261e}
+.star{position:absolute;top:4px;left:5px;border:0;background:none;color:#c9a227;font-size:15px;cursor:pointer;opacity:0}
+.wrap:hover .star,.star.on{opacity:1}
+#hiddenbar{margin-top:24px;color:var(--soft);font-size:12px}
+#hiddenbar button{margin:4px 6px 0 0;border:1px solid var(--edge);background:#fff;border-radius:8px;padding:3px 9px;cursor:pointer}
+#more{margin-top:12px}
+/* ---- the board */
+#stage{flex:1;min-width:0;display:flex;flex-direction:column;padding:12px 16px 10px;min-height:0}
+#pickbar{flex:none;min-height:42px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;white-space:nowrap;scrollbar-width:none;margin-bottom:10px;padding:5px 8px;background:#fff;border:1px solid var(--line);border-radius:12px}
+#pickbar>*{flex:none}
+#pickbar b{margin-right:2px;max-width:130px;overflow:hidden;text-overflow:ellipsis}
+#pickbar .gapl{width:1px;height:20px;background:var(--line);margin:0 2px}
+#pickbar>.quiet{padding-left:4px;margin-right:auto}
+#boardwrap{flex:1;min-height:0;display:flex;position:relative}
+#big{flex:1;min-height:0;background-color:#fff;background-image:radial-gradient(120% 90% at 50% 40%,transparent 60%,rgba(20,24,40,.09)),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .09' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .47 0 0 0 0 .55 0 0 0 .4 -.14'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E"),url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.09 .9' numOctaves='2' seed='11' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .47 0 0 0 0 .55 0 0 0 .4 -.14'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)'/%3E%3C/svg%3E");border-radius:16px;box-shadow:0 1px 2px rgba(28,35,51,.08),0 10px 28px rgba(28,35,51,.08);padding:10px;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#big>svg{width:100%;height:100%}
+#big svg .hit{cursor:grab;fill:transparent}
+#big svg .hit.letter{stroke:var(--accent);stroke-opacity:.45;stroke-width:2;stroke-dasharray:8 8}
+#big svg .hit.letter:hover{stroke-opacity:.9}
+#big svg .hit.word:hover{stroke:var(--accent);stroke-opacity:.55;stroke-width:3}
+#big svg g.held{opacity:.85}
+#big svg .hit.design{stroke:var(--edge);stroke-opacity:0;stroke-width:3;stroke-dasharray:14 10}
+#big svg .hit.design:hover{stroke-opacity:.9}
+#big svg .hit.on{stroke:var(--accent);stroke-opacity:.8;stroke-width:1.5;fill:var(--accent);fill-opacity:.025}
+#big svg .turnstem{stroke:var(--accent);stroke-width:1.5;pointer-events:none}
+#big svg .turnknob{fill:#fff;stroke:var(--accent);stroke-width:2;cursor:grab}
+#big svg .guide{stroke:#d6488a;stroke-width:1.5;pointer-events:none}
+#big svg .angle{fill:var(--accent);font-weight:700;pointer-events:none;font-family:-apple-system,sans-serif}
+#zoombar{position:absolute;right:10px;bottom:10px;display:flex;gap:4px;align-items:center}
+#zoombar button{min-width:30px;box-shadow:0 1px 4px rgba(28,35,51,.12)}
+#done{position:absolute;left:50%;bottom:52px;transform:translateX(-50%);width:max-content;max-width:88%;background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-size:13px;line-height:1.4;text-align:center;box-shadow:0 8px 24px rgba(28,35,51,.3);cursor:pointer;z-index:3}
+#done:empty{display:none}
+#info{flex:none;height:96px;display:flex;gap:12px;padding-top:10px}
+#readout{flex:1;min-width:0;overflow:auto}
+#size{font:700 17px var(--round)}
+#steps,#stats{display:inline;font-size:12px;color:var(--soft);margin-right:10px}
+.kind{color:var(--ink);margin-right:8px}
+#steps.chips{display:block;margin:3px 0;white-space:nowrap}
+.step{display:inline-block;background:var(--tint);color:var(--ink);border-radius:20px;padding:1px 10px;margin-right:6px;white-space:pre}
+.step.on{background:var(--accent);color:#fff}
+#stats::after{content:'';display:block}
+#warn{color:#b3261e;font-weight:600;font-size:12.5px;margin-top:3px}
+#warn:empty{display:none}
+#care,#risk{margin-top:3px}
+#care{color:var(--soft)}
+.fine{margin-top:8px}
+.fine summary{cursor:pointer;color:var(--soft);font-size:12.5px;padding:4px 0;list-style-position:inside}
+.fine summary:hover{color:var(--accent)}
+.fine>.act{margin-top:8px}
+#undo,#redo{font-size:17px;width:36px;padding:0}
+#tools{flex:none;display:flex;gap:6px;align-items:flex-start}
+#news:empty{display:none}
+#news{background:#eef7f0;border:1px solid #c6e3d0;border-radius:10px;padding:8px 10px;margin-top:8px;font-size:12px;line-height:1.35}
+#news button{margin:4px 6px 0 0}
+/* ---- the right side: words and what each row is */
+#side{width:290px;flex:none;background:#fff;border-left:1px solid var(--line);overflow:auto;padding:14px 14px 30px}
+#side h4{font:700 14px var(--round);margin:20px 0 8px}
+#side h4:first-child{margin-top:0}
+.say{display:block;font-size:19px;line-height:24px;padding:8px 10px;border:1px solid var(--edge);border-radius:10px;outline:none;resize:none;width:100%;height:42px;overflow:hidden;white-space:nowrap}
+.rowbox{border:1px solid var(--line);border-radius:14px;padding:8px;margin-bottom:8px}
+.rowbox.on{border-color:var(--accent);box-shadow:0 6px 18px rgba(61,71,196,.1)}
+.rowbox>b{font-size:13px;display:block;margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.rtop{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.rowbox:not(.on) .rmore{display:none}
+.rmore .seg{margin-top:8px;flex-wrap:nowrap}
+.rmore .seg button{flex:1;height:28px;font-size:12.5px;padding:0 6px}
+.rmore>.act{margin-top:10px;width:100%}
+#addwords{width:100%;border-style:dashed}
+.cutline{display:flex;gap:7px;align-items:center;margin-top:8px;font-size:12.5px}
+.cutline input{accent-color:var(--accent)}
+#nofont{color:#9a5200;font-size:13px;margin:14px 0}
+.x{float:right;border:0;background:none;font-size:18px;line-height:14px;color:var(--soft);cursor:pointer;margin-left:6px}
+.x:hover{color:#b3261e}
+.fontbtn{display:flex;align-items:center;gap:8px;width:100%;border:0;background:var(--table);border-radius:10px;padding:4px 8px;cursor:pointer;text-align:left}
+.fontbtn:hover{background:var(--tint)}
+.fontbtn i{width:66px;height:32px;flex:none}
+.fontbtn i svg{width:100%;height:100%}
+.fontbtn span{flex:1;font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fontbtn em{font-style:normal;color:var(--accent);font-size:12px}
+.line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px;font-size:12.5px}
+.line label{width:72px;flex:none;color:var(--soft)}
+.line input[type=range]{flex:1;min-width:0}
+.line output{width:52px;text-align:right;color:var(--soft);font-size:11.5px}
+.line select{flex:1;min-width:0}
+.rowbox .mini{display:flex;gap:6px;margin-top:8px}
+#lookbox{background:var(--table);border-radius:14px;padding:12px;margin-bottom:14px}
+#lookbox h4{margin:12px 0 6px!important;font-size:12.5px!important}
+#lookbox h4:first-child{margin-top:0!important}
+#lookbox .seg{align-items:center;gap:5px}
+#lookbox button.dot{width:24px;height:24px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+#lookbox input[type=color]{width:32px;height:26px;border:1px solid var(--edge);border-radius:6px;background:#fff;padding:1px}
+#lookbox>.act{margin-top:10px}
+.thread{display:flex;align-items:center;gap:2px;font-size:11.5px}
+.savedgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.savedcard{border:1px solid var(--line);border-radius:14px;padding:10px}
+.savedcard i{display:block;height:100px;cursor:pointer}
+.savedcard i svg{width:100%;height:100%}
+.savedcard .seg{margin-top:8px;gap:4px}
+/* ---- dialogs */
+#adder{position:fixed;inset:0;background:rgba(20,24,40,.5);display:none;align-items:center;justify-content:center;z-index:9;padding:24px}
+#adder.on{display:flex}
+#addbox{background:#fff;border-radius:20px;padding:22px 26px;width:min(780px,100%);max-height:100%;overflow:auto;box-shadow:0 30px 80px rgba(10,12,30,.35)}
+#addbox h2{font:700 20px var(--round)}
+#ideas{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+#ideas button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:10px;cursor:pointer;text-align:left;font-size:13px}
+#ideas button:hover{border-color:var(--accent);box-shadow:0 4px 14px rgba(61,71,196,.14)}
+#ideas button i{display:block;height:130px}
+#ideas button i svg{width:100%;height:100%}
+#ideas button b{display:block;margin-top:6px}
+#ideas button em{font-style:normal;color:var(--soft)}
+#ideas button em.no{color:#b3261e}
+.found{display:flex;gap:16px;border-top:1px solid var(--line);padding:14px 0;align-items:flex-start}
+.found i{width:200px;height:90px;flex:none}
+.found i svg{width:100%;height:100%}
+.found div{flex:1;min-width:0}
+.found input[type=text]{font-size:16px;width:100%;padding:6px 10px;border:1px solid var(--edge);border-radius:var(--r);margin-bottom:6px}
+#addbox .fontbtn{margin-bottom:8px}
+/* a browser window can be any width */
+#top{height:auto;min-height:58px;flex-wrap:wrap;padding-top:8px;padding-bottom:8px}
+#info{height:auto;min-height:96px;max-height:40vh;flex-wrap:wrap}
+#readout{flex:1 1 280px}
+</style></head><body>
+<div id="top"><b>Hoopstash</b>
+  <button class="act plain" id="hoopbtn" title="The size of the hoop you sew on">Hoop</button>
+  <div id="hooppop" hidden><div id="hoopbar"><select id="hoopPick"></select>
+    <input id="hw" type="number" min="20" max="1000" step="1" title="Width of the sewing area in millimetres"><span>&times;</span><input id="hh" type="number" min="20" max="1000" step="1" title="Height of the sewing area in millimetres"><span>mm</span>
+    <button class="act plain small" id="turn" title="Turn the hoop sideways">&#8635; Turn</button></div></div>
+  <span class="group"><button class="act plain" id="undo" disabled title="Undo (&#8984;Z)">&#8617;&#65038;</button><button class="act plain" id="redo" disabled title="Redo (&#8679;&#8984;Z)">&#8618;&#65038;</button></span>
+  <span class="space"></span>
+  <span id="views" class="group"><button class="act plain" id="colbtn">Colours</button><button class="act plain" id="shirtbtn">On a shirt</button><button class="act plain" id="playbtn">Watch it sew</button></span>
+  <span class="group"><button class="act plain" id="printbtn" title="A page for the machine, then the design at its real size">Print</button><button class="act plain" id="namesbtn" title="Paste a list, get one file for each name">Many names</button></span>
+  <span class="space"></span>
+  <button class="act plain" id="saved">Saved</button>
+  <button class="act plain" id="foldbtn" title="Where your fonts and designs are">My folders</button>
+  <button class="act" id="make" disabled>Save the file</button></div>
+<div id="cols">
+  <aside id="lib">
+    <div id="libTop">
+      <div id="tabs"><button id="tabfonts" class="on">Fonts</button><button id="tabdesigns">Designs</button></div>
+      <div class="find"><input id="q" type="search" placeholder="Search fonts and designs" autocomplete="off" spellcheck="false"><button class="act plain" id="addfont" title="Add a font you bought">+ Font</button></div>
+      <div id="news"></div>
+      <div id="applying"></div>
+      <div id="jumps"></div><div id="packs"></div>
+    </div>
+    <div id="libBody"><main id="main"></main>
+      <div id="shelfView" style="display:none"><div id="count" class="quiet" style="margin:8px 0"></div><img id="cover" alt="" hidden style="max-width:100%;max-height:260px;border-radius:10px;margin:0 0 10px"><div class="grid" id="shelfGrid"></div><button class="act plain" id="more">Show more</button></div>
+      <select id="pack" hidden><option value="">All packs</option></select><input id="find" hidden></div>
+  </aside>
+  <section id="stage">
+    <div id="pickbar"></div>
+    <div id="boardwrap"><div id="big"></div><div id="done" title="Click to close"></div>
+      <div id="zoombar"><button class="act plain small" id="snapbtn" title="Things line up with each other and the hoop centre while you drag. Hold Option to place freely.">Snap on</button>
+        <button class="act plain small" id="zout" title="Zoom out">&minus;</button><button class="act plain small" id="zfit" title="Switch between a close look and the whole hoop">Whole hoop</button><button class="act plain small" id="zin" title="Zoom in">+</button></div></div>
+    <div id="info">
+      <div id="readout"><div id="size"></div><div id="steps"></div><div id="stats"></div><div id="care" class="warn"></div><div id="risk" class="warn"></div><div id="warn"></div></div>
+      <div id="tools"><button class="act plain small" id="fit" hidden>Fit the hoop</button><button class="act plain small" id="arrange" title="Ready-made layouts for your words">Arrange for me</button><button class="act plain small" id="reset" title="Undo every move and turn">Put back</button><button class="act plain small" id="clear" title="Empty the board">Start over</button></div>
+    </div>
+  </section>
+  <aside id="side">
+    <div id="lookbox" hidden></div>
+    <h4>Words</h4><div id="rowlist"></div>
+    <button class="act plain" id="addwords" title="Another box of words, with a font of its own">+ Add words</button>
+    <div id="designsec" hidden><h4>Designs</h4><div id="extralist"></div><div id="noextras" hidden></div></div>
+    <div id="linesec" hidden><h4>Line them up</h4>
+    <div class="seg" id="align"><button data-a="left">Left</button><button data-a="center" class="on">Centre</button><button data-a="right">Right</button></div>
+    <div class="line"><label>Row spacing</label><input type="range" id="gap" min="-0.5" max="2" step="0.05" value="0.25"><output id="gapOut"></output></div></div>
+  </aside>
+</div>
+<div id="adder"><div id="addbox"><h2 style="margin:0" id="addTitle">Add a font</h2><div id="addBody"></div>
+  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button class="act plain" id="addCancel">Cancel</button><button class="act" id="addGo">Add to my fonts</button></div></div></div>
+<script src="cards.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const cards = {}; let seq = 0, timer = null, later = null, wanted = 0, queue = [], waiting = null;
+// the page talks to the little program running on this computer (start.py)
+const call = q => fetch('/rpc', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Hoopstash': '1'}, body: JSON.stringify(q)})
+  .then(r => r.json()).catch(() => ({id: q.id, cmd: q.cmd, family: q.family, size: q.size, text: q.text, error: 'Hoopstash is not running. Start it again.'}));
+const send = q => { if (q.cmd === 'pick') return pickFont(); call(q).then(r => window.onPy(r)); };
+const name = () => ((rows[cur] && rows[cur].text) || '').trim();   // the words in the box being worked on
+const store = {get: (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+
+// ---------------------------------------------------------------- the fonts, down the left
+let own = [], hidden = new Set(), coverage = {};
+const SAME = {'\u2019': "'", '\u2018': "'", '\u201c': '"', '\u201d': '"', '\u2013': '-', '\u2014': '-'};
+const swapCase = c => c === c.toLowerCase() ? c.toUpperCase() : c.toLowerCase();
+const has = (set, ch) => set.has(ch) || set.has(swapCase(ch));
+const typedChars = text => [...new Set([...text].map(c => SAME[c] || c).filter(c => !/\s/.test(c)))];
+// true when a font can write every one of these words' characters. A character no font at all has does not rule any out.
+function covers(family, text) {
+  const set = coverage[family]; if (!set) return true;
+  return typedChars(text).every(c => has(set, c) || !Object.values(coverage).some(o => has(o, c)));
+}
+function sections(into, pick) {
+  into.textContent = '';
+  const flat = own.filter(c => !c.puff), puff = own.filter(c => c.puff);
+  let groups = [...(flat.length ? [{title: 'Fonts you added', blurb: '', cards: flat}] : []), ...GROUPS,
+    ...(puff.length ? [{title: '3D puff fonts', blurb: 'Raised letters. They need foam under them and sew differently from flat ones.', cards: puff}] : [])];
+  if (into === $('main') && favs.size) {
+    const top = groups.flatMap(g => g.cards).filter(c => favs.has(c.family));
+    groups = [{title: 'Favourites', blurb: '', cards: top}, ...groups.map(g => Object.assign({}, g, {cards: g.cards.filter(c => !favs.has(c.family))}))];
+  }
+  for (const g of groups) {
+    const shown = g.cards.filter(c => !hidden.has(c.family));
+    if (!shown.length) continue;
+    const head = el('h2', '', g.title); head.style.scrollMarginTop = '130px';
+    into.append(head, el('p', 'blurb', g.blurb));
+    const grid = el('div', 'grid'); grid.dataset.title = g.title.toLowerCase(); into.append(grid);
+    if (into === $('main')) { const j = el('button', '', g.title); j.onclick = () => head.scrollIntoView({behavior: 'smooth'}); $('jumps').append(j); grid.jump = j; }
+    for (const c of shown) {
+      const wrap = el('div', 'wrap'), card = el('button', 'card'), pic = el('div', 'pic'), parts = el('div', 'parts');
+      card.dataset.family = c.family; pic.innerHTML = c.svg;
+      c.parts.forEach((s, i) => { const p = el('div', 'part'); p.innerHTML = s; p.append(el('div', '', 'step ' + (i + 1))); parts.append(p); });
+      card.append(pic, el('h3', '', c.family), el('div', 'words', c.words));
+      if (c.note) card.append(el('div', 'warn', c.note));
+      card.append(parts);
+      card.onclick = () => pick(c);
+      wrap.append(card); grid.append(wrap);
+      if (into === $('main')) {
+        cards[c.family] = {c, pic};
+        const h = el('button', 'hide', 'Hide'); h.title = 'Take it off this list. No files are deleted.';
+        h.onclick = () => send({cmd: 'hide', id: ++seq, family: c.family, hidden: true});
+        wrap.append(h); star(wrap, c.family);
+      }
+    }
+  }
+}
+function renderAll() {
+  for (const k in cards) delete cards[k];
+  $('jumps').textContent = '';
+  sections($('main'), c => applyFont(c));
+  if (hidden.size) {
+    const bar = el('div', '', 'Hidden fonts (click to bring back): '); bar.id = 'hiddenbar';
+    for (const f of hidden) { const b = el('button', '', f); b.onclick = () => send({cmd: 'hide', id: ++seq, family: f, hidden: false}); bar.append(b); }
+    $('main').append(bar);
+  }
+  // cards for hidden fonts stay known, so an open design that uses one still works
+  for (const c of [...own, ...GROUPS.flatMap(g => g.cards)]) if (!cards[c.family]) cards[c.family] = {c, pic: el('div')};
+  queue = []; waiting = null; cardsShow = null; if (name()) retype();
+  filterFonts(); markCurrent();
+}
+
+// the two tabs and the one search box
+let tab = 'fonts';
+function filterFonts() {
+  const words = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean), say = name();
+  let any = 0;
+  for (const grid of $('main').querySelectorAll('.grid')) {
+    let here = 0;
+    for (const wrap of grid.children) {
+      const family = wrap.firstChild.dataset.family, hay = (family + ' ' + grid.dataset.title).toLowerCase(), hit = words.every(w => hay.includes(w)) && covers(family, say);
+      wrap.style.display = hit ? '' : 'none'; if (hit) here++;
+    }
+    const blurb = grid.previousSibling, head = blurb.previousSibling;
+    for (const x of [grid, blurb, head, grid.jump]) if (x) x.style.display = here ? '' : 'none';
+    any += here;
+  }
+  let none = $('nofont'); if (!none) { none = el('div'); none.id = 'nofont'; $('main').prepend(none); }
+  none.textContent = any ? '' : words.length ? 'No font by that name can write these words.' : 'No one font has all of these characters. Put them in separate boxes with + Add words.';
+}
+function setTab(t) {
+  tab = t;
+  $('tabfonts').classList.toggle('on', t === 'fonts'); $('tabdesigns').classList.toggle('on', t === 'designs');
+  $('jumps').style.display = t === 'fonts' ? '' : 'none'; $('packs').style.display = t === 'designs' ? '' : 'none';
+  $('main').style.display = t === 'fonts' ? '' : 'none'; $('shelfView').style.display = t === 'designs' ? '' : 'none';
+  $('applying').style.display = t === 'fonts' ? '' : 'none';
+  $('libBody').scrollTop = 0;
+  if (t === 'designs' && (!shown || $('find').value !== $('q').value)) { $('find').value = $('q').value; ask(false); }
+}
+
+// ---------------------------------------------------------------- the board: words, designs and the hoop in one place
+let rows = [], extras = [], align = 'center', base = null, cur = 0, cardsShow = null;
+let sel = null;   // what is picked on the board: {kind: 'letter', r, i} | {kind: 'design', e} | {kind: 'row', r}
+let marks = [], dmarks = [];
+const near = (c, want) => c.sizes.reduce((a, b) => Math.abs(parseFloat(b) - want) < Math.abs(parseFloat(a) - want) ? b : a);
+const fresh = c => ({family: c.family, size: near(c, 1), spacing: 0, curve: 0, tweaks: {}, shift: {dx: 0, dy: 0}});
+const mm = v => (v * 25.4).toFixed(0);
+
+// ---- the hoop: what the person sews on, in millimetres, drawn to scale behind everything
+const PRESETS = [['360 \u00d7 200 mm  (your machine)', 360, 200], ['100 \u00d7 100 mm  (4 \u00d7 4 in)', 100, 100], ['130 \u00d7 180 mm  (5 \u00d7 7 in)', 130, 180], ['160 \u00d7 260 mm  (6 \u00d7 10 in)', 160, 260], ['200 \u00d7 300 mm  (8 \u00d7 12 in)', 200, 300]];
+let hoop = store.get('hoop', {w: 180, h: 130}), mine = store.get('myHoops', []);
+function drawHoopPick() {
+  const p = $('hoopPick'); p.textContent = '';
+  const add = (label, w, h) => { const o = el('option', '', label); o.value = w + 'x' + h; p.append(o); };
+  p.append(Object.assign(el('option', '', 'Choose a hoop'), {value: ''}));
+  for (const [l, w, h] of PRESETS) add(l, w, h);
+  for (const m of mine) add(m.w + ' \u00d7 ' + m.h + ' mm  (yours)', m.w, m.h);
+  const key = Math.min(hoop.w, hoop.h) + 'x' + Math.max(hoop.w, hoop.h);
+  p.value = [...p.options].some(o => o.value === hoop.w + 'x' + hoop.h) ? hoop.w + 'x' + hoop.h : [...p.options].some(o => o.value === hoop.h + 'x' + hoop.w) ? hoop.h + 'x' + hoop.w : '';
+  $('hw').value = hoop.w; $('hh').value = hoop.h;
+  $('hoopbtn').textContent = 'Hoop ' + hoop.w + ' \u00d7 ' + hoop.h;
+}
+function setHoop(w, h, keep) {
+  w = Math.max(20, Math.min(1000, Math.round(w))); h = Math.max(20, Math.min(1000, Math.round(h)));
+  if (!keep) remember();
+  hoop = {w, h}; store.set('hoop', hoop);
+  if (!PRESETS.some(([, a, b]) => (a === w && b === h) || (a === h && b === w)) && !mine.some(m => (m.w === w && m.h === h) || (m.w === h && m.h === w))) {
+    mine = [{w, h}, ...mine].slice(0, 8); store.set('myHoops', mine);   // a size typed once is there next time
+  }
+  drawHoopPick(); changed();
+}
+$('hoopPick').onchange = () => { const v = $('hoopPick').value; if (v) { const [w, h] = v.split('x').map(Number); setHoop(w, h); } };
+$('hw').onchange = $('hh').onchange = () => setHoop(parseFloat($('hw').value) || hoop.w, parseFloat($('hh').value) || hoop.h);
+$('turn').onclick = () => setHoop(hoop.h, hoop.w);
+
+// ---- the words: one box for each piece, each with its own font, under the one before it or beside it
+const blankRow = from => Object.assign({}, from || base, {text: '', tweaks: {}, shift: {dx: 0, dy: 0}, turn: 0, beside: false, over: false, onto: false, skip: true});
+function ensure() { if (!rows.length) rows = [blankRow()]; cur = Math.max(0, Math.min(cur, rows.length - 1)); }
+function setText(row, t) {
+  if (row.text !== t) row.tweaks = carry(row.text || '', t, row.tweaks || {});
+  row.text = t; row.skip = !t.trim();   // an emptied box takes no room on the board
+}
+let mouseDown = false;
+window.addEventListener('pointerdown', e => { mouseDown = e.isTrusted; }, true); window.addEventListener('pointerup', () => { mouseDown = false; }, true);
+const sayBox = i => $('rowlist').querySelectorAll('.say')[i];
+function focusPiece(i, at) {
+  const box = sayBox(i); if (!box) return;
+  box.focus(); const n = at == null ? box.value.length : at; box.setSelectionRange(n, n); box.scrollIntoView({block: 'nearest'});
+}
+// the box being worked on: fonts you click go to it, and the font list draws its words
+function pickPiece(i) {
+  cur = i; ensure();
+  [...$('rowlist').children].forEach((b, n) => b.classList.toggle('on', n === cur));
+  applying(); filterFonts(); retypeSoon();
+}
+function typed(i, box) {
+  if (Date.now() - lastWords > 1200) remember(); lastWords = Date.now();
+  const lines = box.value.split('\n');
+  if (lines.length > 1) return splitLines(i, lines, box.value.slice(0, box.selectionStart).split('\n'));
+  setText(rows[i], box.value);
+  sel = sel && sel.kind === 'design' ? sel : null; pickPiece(i); changed();
+}
+// Enter (or pasting several lines) makes a box for each line; the words that were already there keep their settings
+function splitLines(i, lines, upTo) {
+  const old = rows[i], keep = Math.max(0, lines.indexOf(old.text));
+  const made = lines.map((t, k) => { if (k === keep) { setText(old, t); return old; } return Object.assign(blankRow(old), {text: t, skip: !t.trim()}); });
+  if (keep) { made[0].beside = old.beside; made[0].over = old.over; old.beside = old.over = false; }
+  rows.splice(i, 1, ...made); sel = null; cur = i + upTo.length - 1;
+  drawRows(); focusPiece(cur, upTo[upTo.length - 1].length); applying(); changed(); retypeSoon();
+}
+function addPiece() {
+  ensure();
+  if (rows[cur].text.trim()) { remember(); rows.splice(cur + 1, 0, blankRow(rows[cur])); cur++; sel = null; drawRows(); changed(); }
+  setTab('fonts'); pickPiece(cur); focusPiece(cur);
+}
+function removePiece(i) {
+  remember(); rows.splice(i, 1); sel = sel && sel.kind === 'design' ? sel : null;
+  if (cur >= i) cur--; ensure(); drawRows(); applying(); changed(); retypeSoon();
+}
+// each word into its own box, side by side, so each can have its own font. Letters that were moved stay moved.
+function splitWords(i) {
+  remember(); const old = rows[i]; let before = 0;
+  const made = old.text.trim().split(/\s+/).map((w, k) => {
+    const tweaks = {}, n = [...w].length;
+    for (let j = 0; j < n; j++) if ((old.tweaks || {})[before + j]) tweaks[j] = old.tweaks[before + j];
+    before += n;
+    return Object.assign(blankRow(old), {text: w, skip: false, tweaks, curve: 0, shift: Object.assign({dx: 0, dy: 0}, old.shift), beside: k ? true : !!old.beside, over: k ? false : !!old.over});
+  });
+  rows.splice(i, 1, ...made); sel = null; cur = i; drawRows(); applying(); changed(); retypeSoon();
+}
+$('addwords').onclick = addPiece;
+// how many items two lists share at the start and at the end
+function same(a, b) {
+  let h = 0; while (h < a.length && h < b.length && a[h] === b[h]) h++;
+  let t = 0; while (t < a.length - h && t < b.length - h && a[a.length - 1 - t] === b[b.length - 1 - t]) t++;
+  return [h, t];
+}
+function carry(before, after, tweaks) {
+  const a = [...before.replace(/\s/g, '')], b = [...after.replace(/\s/g, '')], [h, t] = same(a, b), out = {};
+  for (const k in tweaks) { const i = +k; if (i < h || (a.length === b.length && i < b.length)) out[i] = tweaks[k]; else if (i >= a.length - t) out[i + b.length - a.length] = tweaks[k]; }
+  return out;
+}
+function slider(box, label, obj, key, min, max, step, say, start) {
+  const line = el('div', 'line'), input = el('input', key), out = el('output', '', say(obj[key]));
+  input.type = 'range'; input.min = min; input.max = max; input.step = step; input.value = obj[key];
+  input.onpointerdown = () => {   // the card is not redrawn under a slider that is being dragged
+    remember(); sliding = true;
+    const up = () => { window.removeEventListener('pointerup', up); sliding = false; drawRows(); overlay(); };
+    window.addEventListener('pointerup', up);
+  };
+  input.oninput = () => { obj[key] = parseFloat(input.value); out.textContent = say(obj[key]); changed(); };
+  line.append(el('label', '', label), input, out); box.append(line);
+}
+function drawRows() {
+  ensure();
+  if (sliding) return;
+  const was = document.activeElement, at = was && was.classList.contains('say') ? [+was.dataset.i, was.selectionStart] : null;
+  $('rowlist').textContent = '';
+  rows.forEach((row, i) => {
+    const c = (cards[row.family] || cards[base.family]).c, box = el('div', 'rowbox' + (cur === i ? ' on' : ''));
+    const top = el('div', 'rtop'), say = el('textarea', 'say');
+    say.rows = 1; say.value = row.text; say.dataset.i = i; if (!i) say.id = 'name';
+    say.placeholder = i ? 'More words' : 'Type the name'; say.spellcheck = false;
+    say.setAttribute('autocorrect', 'off'); say.setAttribute('autocomplete', 'off');
+    say.onfocus = () => {   // the boxes change height when another is picked: wait for the mouse to lift, so nothing moves under it
+      const go = () => { pickPiece(i); if (rows[i] && rows[i].text.trim() && !(sel && sel.r === i)) { sel = {kind: 'row', r: i}; overlay(); } say.scrollIntoView({block: 'nearest'}); };   // its box is its layer
+      mouseDown ? window.addEventListener('pointerup', () => setTimeout(go), {once: true}) : go();
+    };
+    say.oninput = () => typed(i, say);
+    say.onkeydown = e => { if (e.key === 'Backspace' && !say.value && rows.length > 1) { e.preventDefault(); removePiece(i); focusPiece(Math.max(0, i - 1)); } };
+    top.append(say);
+    if (rows.length > 1) { const off = el('button', 'x', '\u00d7'); off.title = 'Take these words off'; off.onclick = () => removePiece(i); top.append(off); }
+    box.append(top);
+    const f = el('button', 'fontbtn'), pic = el('i'); pic.innerHTML = c.svg;
+    f.append(pic, el('span', '', c.family), el('em', '', 'Change'));
+    f.onclick = () => { sel = {kind: 'row', r: i}; setTab('fonts'); pickPiece(i); overlay(); const card = $('main').querySelector('.card.current'); if (card) card.scrollIntoView({block: 'center'}); };
+    box.append(f);
+    const more = el('div', 'rmore');
+    if (extras.length || rows.length > 1) {
+      const seg = el('div', 'seg');
+      const now = row.over || row.onto ? 'over' : row.beside ? 'beside' : 'under';
+      const top = ['On top', 'over', 'Written across what is under it, and sewn after it'];
+      const places = i ? [['Under', 'under', 'On its own line'], ['Beside', 'beside', 'On the same line as the words above'], top]
+        : [[extras.length ? 'By the design' : 'On its own', 'under', 'Its own place'], top];
+      for (const [label, where, tip] of places) {
+        const b = el('button', now === where ? 'on' : '', label); b.title = tip;
+        b.onclick = () => {
+          remember(); cur = i;
+          if (where === 'over') place(i, row.at || 'middle'); else { row.beside = where === 'beside'; row.over = row.onto = false; row.front = 0; row.shift = {dx: 0, dy: 0}; }
+          sel = where === 'under' ? null : {kind: 'row', r: i};   // picked whole, ready to drag or turn
+          drawRows(); applying(); changed();
+        };
+        seg.append(b);
+      }
+      more.append(seg);
+      if (row.over || row.onto) {
+        const lab = el('label', 'cutline'), tick = el('input'); tick.type = 'checkbox'; tick.checked = row.cut !== false;
+        tick.onchange = () => { remember(); row.cut = tick.checked; drawRows(); changed(); };
+        lab.append(tick, ' Cut away what is under it'); more.append(lab);
+      }
+    }
+    const line = el('div', 'line'), pick = el('select');
+    for (const s of c.sizes) { const o = el('option', '', s); o.value = s; pick.append(o); }
+    pick.value = row.size; pick.onchange = () => { remember(); row.size = pick.value; changed(); };
+    line.append(el('label', '', 'Letter size'), pick); more.append(line);
+    const fine = el('details', 'fine'), more2 = el('summary', '', 'Fine-tune');
+    fine.open = fineOpen || !!(sel && sel.kind === 'letter' && sel.r === i); more2.onclick = () => { fineOpen = !fine.open; };
+    fine.append(more2); more.append(fine);
+    slider(fine, 'Spacing', row, 'spacing', -0.2, 0.8, 0.02, v => (v > 0 ? '+' : '') + v.toFixed(2) + ' in');
+    slider(fine, 'Curve', row, 'curve', -100, 100, 5, curveSay);
+    if ((row.over || row.onto) && row.cut !== false) { if (row.space == null) row.space = 2; slider(fine, 'White edge', row, 'space', 1, 5, 0.5, v => v + ' mm'); }
+    if (sel && sel.r === i) angleLine(fine, sel);
+    const again = el('button', 'act plain small', 'Copy these words'); again.title = '\u2318D'; again.onclick = () => { remember(); dupWord(i); drawRows(); applying(); changed(); };
+    fine.append(again);
+    const split = el('button', 'act plain small', 'Give each word its own font'); split.hidden = row.text.trim().split(/\s+/).length < 2;
+    split.onclick = () => splitWords(i); more.append(split); say.split = split;
+    say.addEventListener('input', () => { split.hidden = say.value.trim().split(/\s+/).length < 2; });
+    box.append(more);
+    $('rowlist').append(box);
+  });
+  if (at) focusPiece(Math.min(at[0], rows.length - 1), Math.min(at[1], rows[Math.min(at[0], rows.length - 1)].text.length));
+}
+const selRow = () => sel && sel.r != null && rows[sel.r] ? sel.r : -1;
+
+// ---- a font from the left goes to the words in the box being worked on
+function applyFont(c) {
+  remember(); base = fresh(c); store.set('family', c.family); ensure();
+  const r = rows[cur]; Object.assign(r, {family: c.family, size: near(c, parseFloat(r.size) || 1)});
+  drawRows(); applying(); changed();
+}
+function markCurrent() {
+  const r = rows[cur], fam = r ? r.family : base && base.family;
+  for (const card of $('main').querySelectorAll('.card')) card.classList.toggle('current', card.dataset.family === fam);
+}
+const brief = t => t.trim().length > 14 ? t.trim().slice(0, 13) + '\u2026' : t.trim();
+function applying() {
+  const a = $('applying'); a.textContent = '';
+  const worded = rows.filter(x => x.text.trim()).length, r = rows[cur], say = name();
+  const special = typedChars(say).filter(c => !/\p{L}/u.test(c)).join(' ');
+  const line = el('span', '', rows.length < 2 ? (worded ? 'Click any font to use it.' : 'Click a font to start with it.')
+    : 'Click a font for ' + (say ? '\u201c' + brief(say) + '\u201d' : 'the empty box') + '.');
+  if (special && Object.keys(coverage).some(f => !covers(f, say))) line.textContent += ' Showing fonts that have ' + special + '.';
+  a.append(line);
+  if (worded > 1 && r && r.text.trim()) {
+    const b = el('button', 'act plain small', 'Same for all'); b.title = 'Use this font for every box';
+    b.onclick = () => { remember(); const c = cards[r.family].c; rows.forEach(x => { x.family = r.family; x.size = near(c, parseFloat(x.size) || 1); }); drawRows(); applying(); changed(); };
+    a.append(b);
+  }
+  markCurrent();
+}
+
+// ---- asking the engine for the picture
+const design = () => ({rows, extras, align, gap: parseFloat($('gap').value), hoopMM: [hoop.w, hoop.h], colors: look2.colors, fabric: !!look2.fabric});
+let lastCount = 1, riskSaid = '';
+const hasWork = () => rows.some(r => r.text.trim()) || extras.length;
+function emptyBoard() {
+  const w = hoop.w * 10, h = hoop.h * 10, pad = Math.max(w, h) * 0.03, fs = Math.max(h / 40, 22);
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="' + [-w / 2 - pad, -h / 2 - pad, w + 2 * pad, h + 2 * pad].join(' ') + '" preserveAspectRatio="xMidYMid meet">'
+    + '<g font-family="-apple-system,sans-serif" fill="#8a857c" text-anchor="middle"><rect x="' + -w / 2 + '" y="' + -h / 2 + '" width="' + w + '" height="' + h + '" rx="40" fill="none" stroke="#9a948a" stroke-width="' + Math.max(h / 300, 1.5) + '" stroke-dasharray="60 40"/>'
+    + '<path d="M' + -w / 2 + ' 0H' + w / 2 + ' M0 ' + -h / 2 + ' V' + h / 2 + '" stroke="#d9d4c8" stroke-width="' + Math.max(h / 420, 1) + '" stroke-dasharray="20 30"/>'
+    + '<text x="0" y="' + (-h / 2 + fs * 1.6) + '" font-size="' + fs + '">' + hoop.w + ' mm</text>'
+    + '<text x="' + (-w / 2 + fs * 1.6) + '" y="0" font-size="' + fs + '" transform="rotate(-90 ' + (-w / 2 + fs * 1.6) + ' 0)">' + hoop.h + ' mm</text>'
+    + '<text x="0" y="' + -fs * 0.4 + '" font-size="' + fs * 1.5 + '">Type a name on the right</text><text x="0" y="' + fs * 1.4 + '" font-size="' + fs * 1.5 + '">or click a design on the left</text></g></svg>';
+}
+let brought = false;   // true once last time's board is back, so an empty start never wipes it
+function tidy() {
+  $('designsec').hidden = !extras.length;
+  $('linesec').hidden = rows.length + extras.length < 2;
+  for (const id of ['arrange', 'reset', 'clear']) $(id).hidden = !hasWork();
+}
+function changed(fast) {
+  tidy();
+  $('gapOut').textContent = parseFloat($('gap').value).toFixed(2) + ' in';
+  if (brought) store.set('board', hasWork() ? design() : null);
+  $('make').disabled = true; $('done').textContent = ''; $('fit').hidden = true;
+  clearTimeout(later);
+  if (!hasWork()) {
+    ghost = null; wanted = 0; marks = []; dmarks = []; $('big').innerHTML = emptyBoard();
+    $('size').textContent = hoop.w + ' \u00d7 ' + hoop.h + ' mm hoop (' + (hoop.w / 25.4).toFixed(1) + ' \u00d7 ' + (hoop.h / 25.4).toFixed(1) + ' in)';
+    $('steps').textContent = $('stats').textContent = $('care').textContent = $('warn').textContent = ''; return;
+  }
+  wanted = ++seq;
+  clearTimeout(fitLater);
+  later = setTimeout(() => send({cmd: 'design', id: wanted, design: design(), probe: true}), fast ? 0 : 90);
+}
+let lastWords = 0, fitLater = null, asked_fit = 0;
+$('align').onclick = e => { const a = e.target.dataset.a; if (!a) return; remember(); align = a; [...$('align').children].forEach(b => b.classList.toggle('on', b === e.target)); changed(); };
+$('gap').onpointerdown = () => remember();
+$('gap').oninput = () => changed();
+
+// ---- picking, dragging and nudging on the board
+const drag = {on: false, busy: false, again: false};
+function liveChange() { if (drag.busy) { drag.again = true; return; } drag.busy = true; changed(true); }
+const tweakOf = (r, i, make) => { const row = rows[r]; if (!row) return null; const k = String(i); if (make && !row.tweaks[k]) row.tweaks[k] = {dx: 0, dy: 0, tilt: 0}; return row.tweaks[k] || null; };
+const NS = 'http://www.w3.org/2000/svg';
+let snapping = store.get('snap', true), guides = [], turning = null, zoom = {k: 1, x: 0, y: 0}, zoomAuto = true, fineOpen = false;
+// what is in the hand: its own stitches cut out of the picture and moved with the mouse, so it never waits for a redraw
+let ghost = null, sliding = false;
+const ghostOf = (p, box) => ({p, box: Object.assign({}, box), dx: 0, dy: 0, turn: 0});
+// each letter and design is its own layer in the picture: what is in the hand moves, nothing else does
+const layersOf = p => [...$('big').querySelectorAll(p.kind === 'all' ? 'g.layer' : p.kind === 'design' ? 'g.layer[data-e="' + p.e + '"]' : p.kind === 'row' ? 'g.layer[data-r="' + p.r + '"]' : 'g.layer[data-r="' + p.r + '"][data-i="' + p.i + '"]')];
+function drawGhost() {
+  const b = ghost.box;
+  for (const g of layersOf(ghost.p)) { g.classList.add('held'); g.setAttribute('transform', 'translate(' + ghost.dx + ' ' + ghost.dy + ') rotate(' + -ghost.turn + ' ' + (b.x0 + b.x1) / 2 + ' ' + (b.y0 + b.y1) / 2 + ')'); }
+}
+const svgEl = () => $('big').querySelector('svg');
+function node(tag, attrs, into) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (into) into.append(e); return e; }
+const union = list => list.length ? {x0: Math.min(...list.map(m => m.x0)), y0: Math.min(...list.map(m => m.y0)), x1: Math.max(...list.map(m => m.x1)), y1: Math.max(...list.map(m => m.y1))} : null;
+// where the picked thing sits on the board, and what can be done to it
+function boxOf(p) {
+  if (!p) return null;
+  if (p.kind === 'letter') return marks.find(m => m.r === p.r && m.i === p.i) || null;
+  if (p.kind === 'design') return dmarks.find(d => d.e === p.e) || null;
+  if (p.kind === 'all') return union([...marks, ...dmarks]);
+  return union(marks.filter(m => m.r === p.r));
+}
+// the words written "on top" of this one: when it moves, they stay where they are
+function riders(r) { const out = []; for (let k = r + 1; k < rows.length && (rows[k].over || rows[k].beside); k++) if (rows[k].over) out.push(rows[k]); return rows[r].over ? [] : out; }
+const shove = (row, x, y) => { row.shift = {dx: +(((row.shift || {}).dx || 0) + x).toFixed(4), dy: +(((row.shift || {}).dy || 0) + y).toFixed(4)}; };
+function thing(p) {
+  if (!p) return null;
+  if (p.kind === 'all') { let at = [0, 0]; return {name: 'everything', at: () => at, move: (a, b) => {
+    rows.forEach(r => { if (!r.over) shove(r, a - at[0], b - at[1]); }); extras.forEach(x => { x.dx = +((x.dx || 0) + a - at[0]).toFixed(4); x.dy = +((x.dy || 0) + b - at[1]).toFixed(4); }); at = [a, b]; }, angle: () => 0, spin: () => {}}; }
+  if (p.kind === 'design') { const x = extras[p.e]; return x && {name: x.name, at: () => [x.dx || 0, x.dy || 0], move: (a, b) => { x.dx = a; x.dy = b; }, angle: () => x.turn || 0, spin: v => { x.turn = v; }}; }
+  const row = rows[p.r]; if (!row) return null;
+  if (p.kind === 'row') { if (!row.shift) row.shift = {dx: 0, dy: 0}; return {name: 'the word \u201c' + row.text.trim() + '\u201d', at: () => [row.shift.dx, row.shift.dy], move: (a, b) => { for (const k of riders(p.r)) shove(k, row.shift.dx - a, row.shift.dy - b); row.shift.dx = a; row.shift.dy = b; }, angle: () => row.turn || 0, spin: v => { row.turn = v; }}; }
+  const m = marks.find(x => x.r === p.r && x.i === p.i);
+  return {name: 'the letter ' + ((m && m.c) || ''), at: () => { const t = tweakOf(p.r, p.i); return t ? [t.dx || 0, t.dy || 0] : [0, 0]; }, move: (a, b) => { const t = tweakOf(p.r, p.i, true); t.dx = a; t.dy = b; },
+    angle: () => { const t = tweakOf(p.r, p.i); return t ? t.tilt || 0 : 0; }, spin: v => { tweakOf(p.r, p.i, true).tilt = v; }};
+}
+const wrapAngle = a => { a = ((a % 360) + 360) % 360; return +(a > 180 ? a - 360 : a).toFixed(1); };
+const to254 = v => +(v / 254).toFixed(4);
+// what a moving box may line up with: the hoop's centre and edges, then every other thing's edges and middle
+function targets(moving) {
+  const hw = hoop.w * 5, hh = hoop.h * 5, xs = [-hw, 0, hw], ys = [-hh, 0, hh];
+  const skip = m => moving.kind === 'all' || (moving.kind === 'letter' ? m.r === moving.r && m.i === moving.i : moving.kind === 'row' ? m.r === moving.r : false);
+  const others = [...marks.filter(m => !skip(m)), ...dmarks.filter(d => moving.kind !== 'all' && !(moving.kind === 'design' && d.e === moving.e))];
+  for (const r of new Set(marks.filter(m => !skip(m)).map(m => m.r))) if (!(moving.kind === 'letter' && r === moving.r)) others.push(union(marks.filter(m => m.r === r)));
+  for (const o of others) { xs.push(o.x0, (o.x0 + o.x1) / 2, o.x1); ys.push(o.y0, (o.y0 + o.y1) / 2, o.y1); }
+  return {xs, ys};
+}
+function snapTo(points, lines, reach) {
+  let best = null;
+  for (const line of lines) for (const p of points) { const d = line - p; if (Math.abs(d) <= reach && (!best || Math.abs(d) < Math.abs(best.d))) best = {d, line}; }
+  return best;
+}
+function follow(go, done) {
+  const stop = () => { document.removeEventListener('pointermove', go); document.removeEventListener('pointerup', stop); document.removeEventListener('pointercancel', stop); drag.on = false; guides = []; turning = null; done(); next(); };
+  drag.on = true; document.addEventListener('pointermove', go); document.addEventListener('pointerup', stop); document.addEventListener('pointercancel', stop);
+}
+function grab(e, p, tap) {
+  const svg = svgEl(), t = thing(p), box = boxOf(p); if (!t || !box) return;
+  const scale = svg.getScreenCTM().a || 1, at = {x: e.clientX, y: e.clientY, v: t.at()}, lines = targets(p), start = Object.assign({}, box);
+  let moved = false;
+  follow(ev => {
+    if (!moved && Math.hypot(ev.clientX - at.x, ev.clientY - at.y) < 3) return;   // a click only picks
+    if (!moved) { remember(); moved = true; ghost = ghostOf(p, box); }
+    let dx = (ev.clientX - at.x) / scale, dy = (ev.clientY - at.y) / scale;
+    guides = [];
+    if (snapping && !ev.altKey) {
+      const sx = snapTo([start.x0 + dx, (start.x0 + start.x1) / 2 + dx, start.x1 + dx], lines.xs, 8 / scale), sy = snapTo([start.y0 + dy, (start.y0 + start.y1) / 2 + dy, start.y1 + dy], lines.ys, 8 / scale);
+      if (sx) { dx += sx.d; guides.push({x: sx.line}); }
+      if (sy) { dy += sy.d; guides.push({y: sy.line}); }
+    }
+    t.move(+(at.v[0] + to254(dx)).toFixed(4), +(at.v[1] - to254(dy)).toFixed(4)); ghost.dx = dx; ghost.dy = dy; overlay();
+  }, () => { drawRows(); drawExtras(); if (moved) { lastDown.t = 0; changed(); } else if (tap) tap(); else overlay(); });
+}
+function spin(e, p) {
+  const svg = svgEl(), t = thing(p), box = boxOf(p); if (!t || !box) return;
+  const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2, from = t.angle();
+  // the picture is redrawn while the knob is held, so the screen-to-board sum is taken once, at the start
+  const inv = svg.getScreenCTM().inverse(), pt = svg.createSVGPoint();
+  const aim = ev => { pt.x = ev.clientX; pt.y = ev.clientY; const q = pt.matrixTransform(inv); return Math.atan2(cy - q.y, q.x - cx) * 180 / Math.PI; };
+  const first = aim(e); let moved = false;
+  follow(ev => {
+    if (!moved) { remember(); moved = true; ghost = ghostOf(p, box); }
+    let a = wrapAngle(from + aim(ev) - first);
+    if (!ev.altKey) { const near = Math.round(a / 45) * 45; a = Math.abs(a - near) <= 5 ? wrapAngle(near) : Math.round(a); }
+    t.spin(a); turning = {p, angle: a}; ghost.turn = wrapAngle(a - from); overlay();
+  }, () => { drawRows(); drawExtras(); if (moved) changed(); else overlay(); });
+}
+const isTop = r => !!(rows[r] && (rows[r].over || rows[r].onto));
+let lastDown = {r: -1, t: 0, x: 0, y: 0};
+function overlay() {
+  const svg = svgEl(); if (!svg) return;
+  applyZoom(); svg.querySelectorAll('.ov').forEach(n => n.remove()); drawPickbar();
+  if (!hasWork()) return;
+  const layer = node('g', {class: 'ov'}, svg), px = 1 / (svg.getScreenCTM().a || 1), pad = 6;
+  if (ghost) drawGhost();
+  const hit = (m, cls, on, begin) => {
+    const r = node('rect', {x: m.x0 - pad, y: m.y0 - pad, width: m.x1 - m.x0 + 2 * pad, height: m.y1 - m.y0 + 2 * pad, rx: 8, class: 'hit ' + cls + (on ? ' on' : '')}, layer);
+    if (begin) r.onpointerdown = ev => { ev.preventDefault(); ev.stopPropagation(); begin(ev); }; else r.style.pointerEvents = 'none';
+    return r;
+  };
+  const show = p => { sel = p; if (p.r != null) cur = p.r; drawExtras(); drawRows(); applying(); filterFonts(); retypeSoon(); };
+  const pick = (p, ev) => { show(p); overlay(); grab(ev, p); overlay(); };
+  if (!ghost) {
+    for (const d of dmarks) hit(d, 'design', sel && sel.kind === 'design' && sel.e === d.e, ev => pick({kind: 'design', e: d.e}, ev));
+    const words = [...new Set(marks.map(m => m.r))].map(r => ({r, box: union(marks.filter(m => m.r === r))}));
+    const area = b => (b.x1 - b.x0) * (b.y1 - b.y0);
+    words.sort((a, b) => isTop(a.r) - isTop(b.r) || area(b.box) - area(a.box));   // the word on top, or the smaller one, is the one the mouse finds
+    for (const w of words) hit(w.box, 'word', sel && sel.kind === 'row' && sel.r === w.r, ev => {
+      const now = Date.now(), twice = lastDown.r === w.r && now - lastDown.t < 450 && Math.hypot(ev.clientX - lastDown.x, ev.clientY - lastDown.y) < 8;
+      lastDown = {r: w.r, t: now, x: ev.clientX, y: ev.clientY};
+      if (!twice) return pick({kind: 'row', r: w.r}, ev);
+      lastDown.t = 0; show({kind: 'row', r: w.r}); overlay();
+      const q = svg.createSVGPoint(); q.x = ev.clientX; q.y = ev.clientY; const at = q.matrixTransform(svg.getScreenCTM().inverse());
+      const far = m => Math.hypot(at.x - (m.x0 + m.x1) / 2, at.y - (m.y0 + m.y1) / 2);
+      const i = marks.filter(m => m.r === w.r).sort((a, b) => far(a) - far(b))[0].i;
+      grab(ev, {kind: 'row', r: w.r}, () => { show({kind: 'letter', r: w.r, i}); overlay(); });
+    });
+    if (sel && sel.kind === 'letter') for (const m of marks.filter(m => m.r === sel.r)) hit(m, 'letter', sel.i === m.i, ev => pick({kind: 'letter', r: m.r, i: m.i}, ev));
+  }
+  const hw = hoop.w * 5, hh = hoop.h * 5;
+  for (const g of guides) node('line', g.x != null ? {x1: g.x, x2: g.x, y1: -hh * 1.5, y2: hh * 1.5, class: 'guide'} : {y1: g.y, y2: g.y, x1: -hw * 1.5, x2: hw * 1.5, class: 'guide'}, layer).style.strokeWidth = 1.5 * px;
+  let box = boxOf(sel); if (!box) return;
+  if (ghost) box = {x0: ghost.box.x0 + ghost.dx, y0: ghost.box.y0 + ghost.dy, x1: ghost.box.x1 + ghost.dx, y1: ghost.box.y1 + ghost.dy};
+  if (ghost || sel.kind === 'all') hit(box, 'on', false).style.strokeWidth = 2.5 * px;
+  if (sel.kind === 'all') {   // one catch for the whole lot
+    if (!ghost) { const all = sel; hit(box, 'word', true, ev => { grab(ev, all); }); }
+    return;
+  }
+  const cx = (box.x0 + box.x1) / 2, view = svg.viewBox.baseVal;
+  let ky = box.y0 - pad - 30 * px, from = box.y0 - pad;
+  if (ky - 12 * px < view.y) { ky = box.y1 + pad + 30 * px; from = box.y1 + pad; }   // near the top edge the knob goes underneath
+  node('line', {x1: cx, x2: cx, y1: from, y2: ky, class: 'turnstem'}, layer).style.strokeWidth = 1.5 * px;
+  const knob = node('circle', {cx, cy: ky, r: 9 * px, class: 'turnknob'}, layer); knob.style.strokeWidth = 2 * px;
+  node('title', {}, knob).textContent = 'Drag to turn';
+  const chosen = sel; knob.onpointerdown = ev => { ev.preventDefault(); ev.stopPropagation(); spin(ev, chosen); };
+  if (turning) node('text', {x: cx + 16 * px, y: ky + 5 * px, class: 'angle', 'font-size': 15 * px}, layer).textContent = turning.angle + '\u00b0';
+}
+function markOn() { overlay(); }
+// ---- the bar for whatever is picked: exact angle, quarter turns, centring
+function drawPickbar() {
+  const bar = $('pickbar'), t = thing(sel), box = boxOf(sel);
+  if (sliding || (bar.contains(document.activeElement) && /^(number|range)$|^select/.test(document.activeElement.type))) return;
+  bar.textContent = '';
+  const btn = (label, title, act, on) => { const b = el('button', 'act plain small' + (on ? ' lit' : ''), label); b.title = title; b.onclick = () => { remember(); act(); drawRows(); drawExtras(); applying(); changed(); overlay(); }; bar.append(b); return b; };
+  if (!t || !box) {
+    bar.append(el('span', 'quiet', hasWork() ? 'Click a word to move it. Double-click it to move one letter.' : 'Type a name on the right, then click a font.'));
+    if (marks.length + dmarks.length > 1) btn('Move everything', 'Pick the whole lot and drag it together (\u2318A)', () => { sel = {kind: 'all'}; });
+    return;
+  }
+  const gapl = () => bar.append(el('span', 'gapl'));
+  const p = sel, row = p.r != null ? rows[p.r] : null;
+  if (p.kind !== 'row') bar.append(el('b', '', p.kind === 'letter' ? t.name.replace('the ', '') : p.kind === 'all' ? 'Everything' : t.name));
+  const centre = () => {
+    btn('\u2194', 'Middle of the hoop, left to right', () => { const b = boxOf(p), v = t.at(); t.move(+(v[0] - to254((b.x0 + b.x1) / 2)).toFixed(4), v[1]); });
+    btn('\u2195', 'Middle of the hoop, top to bottom', () => { const b = boxOf(p), v = t.at(); t.move(v[0], +(v[1] + to254((b.y0 + b.y1) / 2)).toFixed(4)); });
+  };
+  if (p.kind === 'all') { centre(); btn('Done', 'Put it down (Esc)', () => { sel = null; }); return; }
+  if (p.kind === 'row') {
+    const c = (cards[row.family] || cards[base.family]).c, size = el('select'); size.title = 'Letter size';
+    for (const s of c.sizes) { const o = el('option', '', s); o.value = s; size.append(o); }
+    size.value = row.size; size.onchange = () => { remember(); row.size = size.value; size.blur(); drawRows(); changed(); };
+    bar.append(size);
+    if (extras.length || rows.filter(x => x.text.trim()).length > 1) {
+      gapl();
+      for (const [label, at] of [['Top', 'top'], ['Middle', 'middle'], ['Bottom', 'bottom']]) btn(label, 'Written across the ' + at + ' of what is under it, which is cut away round it', () => place(p.r, at), (row.over || row.onto) && row.at === at);
+    }
+    gapl();
+  }
+  bar.append(el('span', 'quiet', 'Turn'));
+  btn('\u21ba', 'Quarter turn left', () => t.spin(wrapAngle(t.angle() + 90))); btn('\u21bb', 'Quarter turn right', () => t.spin(wrapAngle(t.angle() - 90)));
+  gapl(); bar.append(el('span', 'quiet', 'Centre')); centre();
+  if (p.kind === 'row') {
+    gapl();
+    btn('Letters', 'Move one letter (or double-click it)', () => { const m = marks.find(x => x.r === p.r); if (m) sel = {kind: 'letter', r: p.r, i: m.i}; });
+    btn('\u2715', 'Take these words off (Delete)', () => removeWord(p.r));
+  }
+  if (p.kind === 'letter') btn('Whole word', 'Back to the whole word (Esc)', () => { sel = {kind: 'row', r: p.r}; });
+  if (p.kind === 'design') {
+    btn('Duplicate', 'Another one of these (\u2318D)', () => duplicate());
+    btn('Remove', 'Take it off the board', () => { extras.splice(p.e, 1); sel = null; });
+  }
+}
+const wordBox = k => union(marks.filter(m => m.r === k));
+function front(r) { rows[r].front = Date.now(); if (!rows[r].over) rows[r].onto = true; }
+function place(r, at) {
+  const mine = wordBox(r); if (!mine) return;
+  const area = b => (b.x1 - b.x0) * (b.y1 - b.y0);
+  const under = [...[...new Set(marks.map(m => m.r))].filter(k => k !== r).map(wordBox), ...dmarks].sort((a, b) => area(b) - area(a))[0];
+  if (!under) return;
+  const ty = under.y0 + (under.y1 - under.y0) * {top: 0.3, middle: 0.5, bottom: 0.7}[at], t = thing({kind: 'row', r}), v = t.at();
+  t.move(+(v[0] + to254((under.x0 + under.x1 - mine.x0 - mine.x1) / 2)).toFixed(4), +(v[1] - to254(ty - (mine.y0 + mine.y1) / 2)).toFixed(4));
+  rows[r].at = at; front(r);
+}
+function dupWord(r) {
+  const x = JSON.parse(JSON.stringify(rows[r])); x.over = x.beside = x.onto = false; x.front = 0; x.shift = {dx: ((x.shift || {}).dx || 0) + 0.3, dy: ((x.shift || {}).dy || 0) - 0.3};
+  rows.splice(r + 1, 0, x); cur = r + 1; sel = {kind: 'row', r: r + 1};
+}
+function removeWord(i) {
+  sel = null;
+  if (rows.length > 1) { rows.splice(i, 1); if (cur >= i) cur--; } else { setText(rows[i], ''); rows[i].shift = {dx: 0, dy: 0}; }
+  ensure(); drawRows(); applying(); retypeSoon();
+}
+// a word dragged onto another piece is on top of it, and what is under it is cut away, right where it was dropped
+function settle() {
+  const moved = r => { const s = (rows[r] || {}).shift || {}; return !!(s.dx || s.dy); };
+  const area = b => (b.x1 - b.x0) * (b.y1 - b.y0);
+  const shared = (a, b) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+  const words = [...new Set(marks.map(m => m.r))].map(r => ({r, box: union(marks.filter(m => m.r === r))}));
+  let differs = false;
+  for (const w of words) {
+    const row = rows[w.r]; if (!row) continue;
+    const rank = k => (rows[k] || {}).front || 0;   // put in front by hand wins; otherwise the smaller word is the one written over
+    const under = [...words.filter(o => o.r !== w.r && !(rows[o.r] || {}).over && (rank(w.r) > rank(o.r) || (rank(w.r) === rank(o.r) && (moved(o.r) || moved(w.r)) && area(o.box) > area(w.box)))).map(o => o.box),
+      ...dmarks.filter(d => rank(w.r) || moved(w.r) || (extras[d.e] || {}).dx || (extras[d.e] || {}).dy)];
+    const onto = !row.over && under.some(o => shared(w.box, o) > 0.12 * Math.min(area(w.box), area(o)));
+    if (!!row.onto !== onto) { row.onto = onto; differs = true; }
+  }
+  return differs;
+}
+const curveSay = v => !v ? 'straight' : v > 0 ? 'arch ' + v : 'smile ' + -v;
+// the exact angle of what is picked, and putting it in front
+function angleLine(into, what) {
+  const t = thing(what); if (!t) return;
+  const line = el('div', 'line'), num = el('input'); num.type = 'number'; num.step = 1; num.value = t.angle(); num.title = 'Angle in degrees';
+  num.onchange = () => { remember(); thing(what).spin(wrapAngle(parseFloat(num.value) || 0)); num.blur(); drawRows(); drawExtras(); changed(); };
+  line.append(el('label', '', what.kind === 'letter' ? 'Letter angle' : 'Angle'), num);
+  const none = el('button', 'act plain small', 'No turn'); none.onclick = () => { remember(); thing(what).spin(0); drawRows(); drawExtras(); changed(); }; line.append(none);
+  if (what.kind === 'row' && (rows.length > 1 || extras.length)) { const f = el('button', 'act plain small', 'In front'); f.title = 'Sews last; what is under it is cut away'; f.onclick = () => { remember(); front(what.r); drawRows(); changed(); }; line.append(f); }
+  into.append(line);
+}
+function duplicate() {
+  if (!sel || sel.kind !== 'design') return;
+  const x = extras[sel.e]; extras.push(Object.assign({}, x, {dx: (x.dx || 0) + 0.3, dy: (x.dy || 0) - 0.3})); sel = {kind: 'design', e: extras.length - 1};
+}
+// ---- zoom: only the view changes, never the stitches
+function applyZoom() {
+  const svg = svgEl(); if (!svg) return;
+  if (!svg.dataset.full) svg.dataset.full = svg.getAttribute('viewBox');
+  const [x, y, w, h] = svg.dataset.full.split(/\s+/).map(Number), k = zoom.k;
+  if (k <= 1) { zoom = {k: 1, x: 0, y: 0}; return svg.setAttribute('viewBox', svg.dataset.full); }
+  const vw = w / k, vh = h / k, mx = (w - vw) / 2, my = (h - vh) / 2;
+  zoom.x = Math.max(-mx, Math.min(mx, zoom.x)); zoom.y = Math.max(-my, Math.min(my, zoom.y));
+  svg.setAttribute('viewBox', [x + mx + zoom.x, y + my + zoom.y, vw, vh].join(' '));
+}
+function autoFrame() {
+  const svg = svgEl(), all = [...marks, ...dmarks];
+  if (!zoomAuto || drag.on || !svg) return;
+  if (!all.length) { zoom = {k: 1, x: 0, y: 0}; return; }
+  const [x, y, w, h] = (svg.dataset.full || svg.getAttribute('viewBox')).split(/\s+/).map(Number), r = svg.getBoundingClientRect(), b = union(all);
+  const whole = Math.min(r.width / w, r.height / h) || 1;
+  const need = Math.max(1, Math.min(5, Math.min(0.78 * r.width / (b.x1 - b.x0 || 1), 0.62 * r.height / (b.y1 - b.y0 || 1)) / whole));
+  const vw = w / zoom.k, vh = h / zoom.k;
+  const inside = b.x0 > zoom.x - vw / 2 && b.x1 < zoom.x + vw / 2 && b.y0 > zoom.y - vh / 2 && b.y1 < zoom.y + vh / 2;
+  if (zoom.k > 1 && inside && zoom.k > need * 0.7) return;
+  zoom = {k: need, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2};
+}
+function frameLabel() { $('zfit').textContent = zoomAuto ? 'Whole hoop' : 'Frame design'; }
+function zoomTo(k) {
+  zoomAuto = false; frameLabel();
+  const was = zoom.k; zoom.k = Math.max(1, Math.min(12, k));
+  const b = boxOf(sel); if (b && was === 1) { zoom.x = (b.x0 + b.x1) / 2; zoom.y = (b.y0 + b.y1) / 2; }   // zoom in on what is picked
+  overlay();
+}
+$('zin').onclick = () => zoomTo(zoom.k * 1.5);
+$('zout').onclick = () => zoomTo(zoom.k / 1.5);
+$('zfit').onclick = () => { if (zoomAuto) return zoomTo(1); zoomAuto = true; zoom.k = 1; frameLabel(); autoFrame(); overlay(); };
+$('big').addEventListener('wheel', e => {
+  e.preventDefault(); if (drag.on) return;
+  if (e.ctrlKey) return zoomTo(zoom.k * Math.exp(-e.deltaY / 100));
+  if (zoom.k <= 1 || !svgEl()) return;
+  zoomAuto = false; frameLabel(); const s = svgEl().getScreenCTM().a || 1; zoom.x += e.deltaX / s; zoom.y += e.deltaY / s; overlay();
+}, {passive: false});
+let pinch = 1;
+$('big').addEventListener('gesturestart', e => { e.preventDefault(); pinch = zoom.k; });
+$('big').addEventListener('gesturechange', e => { e.preventDefault(); zoomTo(pinch * e.scale); });
+function drawSnap() { $('snapbtn').textContent = snapping ? 'Snap on' : 'Snap off'; $('snapbtn').classList.toggle('on', snapping); }
+$('snapbtn').onclick = () => { snapping = !snapping; store.set('snap', snapping); drawSnap(); };
+drawSnap();
+window.addEventListener('resize', () => overlay());
+$('big').addEventListener('pointerdown', () => { const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); }, true);
+// a click on empty board puts the pick down
+$('big').addEventListener('pointerdown', e => { if (e.target.closest && (e.target.closest('.hit') || e.target.closest('.turnknob'))) return; if (sel) { sel = null; drawRows(); drawExtras(); applying(); markOn(); } });
+
+// ---- undo: every change can be taken back, one step at a time
+let history = [], future = [];
+const snap = () => JSON.stringify({rows, extras, align, gap: $('gap').value, hoop, cur});
+function remember() { history.push(snap()); if (history.length > 100) history.shift(); future = []; steps(); }
+function steps() { $('undo').disabled = !history.length; $('redo').disabled = !future.length; }
+function restore(text) {
+  const v = JSON.parse(text);
+  rows = v.rows; extras = v.extras; align = v.align; $('gap').value = v.gap; hoop = v.hoop; cur = v.cur || 0; store.set('hoop', hoop);
+  [...$('align').children].forEach(b => b.classList.toggle('on', b.dataset.a === align));
+  sel = null; drawHoopPick(); drawRows(); drawExtras(); applying(); changed(); retypeSoon();
+}
+function undo() { if (!history.length) return; future.push(snap()); restore(history.pop()); steps(); }
+function redo() { if (!future.length) return; history.push(snap()); restore(future.pop()); steps(); }
+$('undo').onclick = undo; $('redo').onclick = redo;
+$('arrange').onclick = () => { if (!hasWork()) return; adder('Arrangements', el('p', '', 'Laying it out every way\u2026'), false); send({cmd: 'ideas', id: ++seq, design: design()}); };
+function showIdeas(r) {
+  if (r.error || !r.ideas.length) return adder('Arrangements', el('p', '', r.error || 'Type a name or add a design first, then this lays them out every way that works.'), false);
+  const grid = el('div'); grid.id = 'ideas';
+  for (const o of r.ideas) {
+    const b = el('button'), pic = el('i'); pic.innerHTML = o.svg;
+    b.append(pic, el('b', '', o.label), el('em', o.fits || o.turn ? '' : 'no', o.say + (o.fits ? (o.note ? ', fits with ' + o.note : ', fits') : o.turn ? ', fits with the hoop turned' : ', too big for this hoop')));
+    b.onclick = () => {
+      remember(); const keep = rows.map(x => x.tweaks);
+      rows = o.rows.map((x, i) => Object.assign({}, x, {tweaks: keep[i] || {}})); extras = o.extras;
+      if (o.turn) { hoop = {w: hoop.h, h: hoop.w}; store.set('hoop', hoop); drawHoopPick(); }
+      sel = null; $('adder').classList.remove('on'); drawRows(); drawExtras(); applying(); changed();
+    };
+    grid.append(b);
+  }
+  adder('Arrangements', grid, false);
+}
+// ---- anything bought and downloaded shows up by itself
+function incoming(r) {
+  for (const b of r.brought || []) {
+    if (b.fresh) { shown = 0; if (tab === 'designs') ask(false); continue; }
+    const line = el('div');
+    if (b.count) line.append(el('span', '', 'New: ' + b.pack + ', ' + b.count + ' design' + (b.count === 1 ? '' : 's') + ' added. '));
+    if (b.count) { const see = el('button', 'act plain small', 'Show them'); see.onclick = () => { $('q').value = b.pack; $('find').value = b.pack; $('pack').value = ''; shown = 0; setTab('designs'); ask(false); line.remove(); }; line.append(see); }
+    if (b.font) { line.append(el('span', '', (b.count ? '' : 'New: ' + b.pack + '. ') + 'It has letters in it. ')); const add = el('button', 'act plain small', 'Add it as a font'); add.onclick = () => { offer(b.font); line.remove(); }; line.append(add); }
+    const no = el('button', 'act plain small', 'OK'); no.onclick = () => line.remove(); line.append(no);
+    $('news').append(line);
+  }
+  if ((r.brought || []).some(b => b.count)) { shown = 0; if (tab === 'designs') ask(false); }
+}
+const look = () => send({cmd: 'incoming', id: ++seq});
+setInterval(look, 45000); window.addEventListener('focus', look); setTimeout(look, 2500);
+$('reset').onclick = () => { remember(); rows.forEach(r => { r.tweaks = {}; r.shift = {dx: 0, dy: 0}; r.turn = 0; }); extras.forEach(e => { e.dx = 0; e.dy = 0; e.turn = 0; }); zoom = {k: 1, x: 0, y: 0}; sel = null; drawRows(); drawExtras(); applying(); changed(); };
+function arrived(path) { send({cmd: 'arrived', id: ++seq, path}); }
+$('clear').onclick = () => { if (!hasWork()) return; remember(); rows = []; extras = []; sel = null; cur = 0; drawExtras(); drawRows(); applying(); changed(); retypeSoon(); };
+function retypeSoon() { clearTimeout(timer); timer = setTimeout(() => { if (name() !== cardsShow) retype(); }, 450); }
+document.addEventListener('keydown', e => {
+  if ($('adder').classList.contains('on')) return;
+  const tag = ((document.activeElement || {}).tagName || ''), typing = /^(TEXTAREA|SELECT)$/.test(tag) || (tag === 'INPUT' && !['range', 'checkbox'].includes(document.activeElement.type));
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
+  if (!typing && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); sel = {kind: 'all'}; drawRows(); return markOn(); }
+  if (typing || !sel) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'd') { e.preventDefault(); remember(); if (sel.kind === 'row') dupWord(sel.r); else duplicate(); drawRows(); drawExtras(); return changed(); }
+  if (e.key === 'Escape') { sel = sel.kind === 'letter' ? {kind: 'row', r: sel.r} : null; drawRows(); drawExtras(); applying(); return markOn(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && (sel.kind === 'design' || sel.kind === 'row')) {
+    e.preventDefault(); remember(); if (sel.kind === 'row') removeWord(sel.r); else { extras.splice(sel.e, 1); sel = null; drawExtras(); }
+    changed(); return markOn();
+  }
+  const t = thing(sel); if (!t) return;
+  if (e.key === '[' || e.key === ']') { e.preventDefault(); remember(); t.spin(wrapAngle(t.angle() + (e.key === ']' ? -5 : 5))); return changed(); }
+  const d = e.shiftKey ? 0.1 : 0.02;
+  const dx = e.key === 'ArrowLeft' ? -d : e.key === 'ArrowRight' ? d : 0, dy = e.key === 'ArrowUp' ? d : e.key === 'ArrowDown' ? -d : 0;
+  if (!dx && !dy) return;
+  e.preventDefault(); remember();
+  const [a, b] = t.at(); t.move(+(a + dx).toFixed(3), +(b + dy).toFixed(3));
+  changed();
+});
+
+// ---- designs from the shelf join the same board
+function take(d, path) {
+  remember();
+  extras.push({path, sizes: d.sizes, name: d.name, dx: 0, dy: 0});
+  sel = {kind: 'design', e: extras.length - 1};
+  drawExtras(); drawRows(); applying(); changed();
+}
+function drawExtras() {
+  $('extralist').textContent = '';
+  extras.forEach((e, i) => {
+    const box = el('div', 'rowbox' + (sel && sel.kind === 'design' && sel.e === i ? ' on' : ''));
+    const off = el('button', 'x', '\u00d7'); off.title = 'Take this design off the board';
+    off.onclick = () => { remember(); extras.splice(i, 1); if (sel && sel.kind === 'design') sel = null; drawExtras(); changed(); };
+    const head = el('b', '', e.name); head.onclick = () => { sel = {kind: 'design', e: i}; drawExtras(); drawRows(); markOn(); };
+    box.append(off, head);
+    const line = el('div', 'line'), pick = el('select');
+    for (const s of e.sizes) { const o = el('option', '', s.label); o.value = s.path; pick.append(o); }
+    pick.value = e.path; pick.onchange = () => { remember(); e.path = pick.value; changed(); };
+    line.append(el('label', '', 'Size'), pick); box.append(line);
+    const mini = el('div', 'mini'), flip = el('button', 'act plain small', e.flip ? 'Mirrored' : 'Mirror'), twin = el('button', 'act plain small', 'Add a matching one');
+    flip.onclick = () => { remember(); e.flip = !e.flip; drawExtras(); changed(); };
+    twin.onclick = () => { remember(); extras.push(Object.assign({}, e, {dx: -(e.dx || 0), dy: e.dy || 0, flip: !e.flip, side: e.side === 'left' ? 'right' : 'left'})); if (!e.side) e.side = 'right'; drawExtras(); changed(); };
+    mini.append(flip, twin); box.append(mini); if (sel && sel.kind === 'design' && sel.e === i) angleLine(box, sel); $('extralist').append(box);
+  });
+  tidy();
+  if (!extras.length && rows[0]) rows[0].over = false;
+  if (base && rows.length) drawRows();   // the first box offers "On the design" only while there is one
+}
+
+// ---------------------------------------------------------------- the typed name, drawn on every font card
+function quiet(pic, text) {
+  let note = pic.parentNode && pic.parentNode.querySelector('.quiet');
+  if (!text) { if (note) note.remove(); return; }
+  if (!pic.parentNode) return;
+  if (!note) { note = el('div', 'quiet'); pic.after(note); }
+  note.textContent = text;
+}
+// the typed name, drawn on every card, one card at a time so typing stays smooth
+function next() {
+  if (waiting || !queue.length || drag.on) return;   // font previews wait, so the board answers first
+  const family = queue.shift(); waiting = ++seq;
+  send({cmd: 'card', id: waiting, family, text: name()});
+}
+function retype() {
+  queue = []; cardsShow = name(); filterFonts();
+  if (!name()) { for (const k in cards) { cards[k].pic.innerHTML = cards[k].c.svg; quiet(cards[k].pic, ''); } }
+  else queue = Object.keys(cards).filter(f => covers(f, name()));
+  next();
+}
+
+// ---------------------------------------------------------------- the designs, down the left
+let shown = 0, asked = 0, hunting = null, loading = false;
+function ask(more) {
+  if (!more) { shown = 0; $('shelfGrid').textContent = ''; }
+  loading = true; asked = ++seq; $('count').textContent = 'Looking\u2026'; $('more').style.display = 'none';
+  send({cmd: 'shelf', id: asked, words: $('find').value, pack: $('pack').value, start: shown});
+}
+function onShelf(r) {
+  if (r.id !== asked) return;
+  loading = false;
+  if (r.error) { $('count').textContent = r.error; return; }
+  if ($('pack').options.length === 1) {
+    for (const p of r.packs) { const o = el('option', '', p); o.value = p; $('pack').append(o); }
+    const chips = $('packs'); chips.textContent = '';
+    const chip = (label, value) => { const b = el('button', value === '' ? 'on' : '', label); b.dataset.pack = value; b.onclick = () => { $('pack').value = value; markPack(); ask(false); }; chips.append(b); };
+    chip('All', '');
+    for (const p of r.packs.slice().sort((a, b) => r.packCounts[b] - r.packCounts[a])) chip(p + ' ' + r.packCounts[p], p);
+  }
+  for (const d of r.designs) {
+    const card = el('div', 'card design'), pic = el('div', 'pic'), sel = el('select');
+    for (const s of d.sizes) { const o = el('option', '', s.label); o.value = s.path; sel.append(o); }
+    sel.value = d.sizes[d.pick].path; sel.onclick = e => e.stopPropagation();
+    if (d.error) { pic.className = 'pic no'; pic.textContent = d.error; } else pic.innerHTML = d.svg;
+    card.append(pic, el('h3', '', d.name), el('div', 'words', d.error ? d.folder : d.steps + (d.steps === 1 ? ' step' : ' steps') + (d.folder ? ' · ' + d.folder : '')), sel);
+    card.onclick = () => d.error || take(d, sel.value);
+    $('shelfGrid').append(card);
+  }
+  shown += r.designs.length;
+  if (r.cover) $('cover').src = r.cover;
+  $('cover').hidden = !r.cover;
+  $('count').textContent = r.total + (r.total === 1 ? ' design' : ' designs');
+  $('more').style.display = shown < r.total ? '' : 'none';
+}
+
+$('more').onclick = () => ask(true);
+// scrolling near the bottom brings the next screenful; no button to hunt for
+new IntersectionObserver(es => { if (es[0].isIntersecting && !loading && $('more').style.display !== 'none' && tab === 'designs') ask(true); }, {root: $('libBody'), rootMargin: '900px'}).observe($('more'));
+function markPack() { for (const b of $('packs').children) b.classList.toggle('on', b.dataset.pack === $('pack').value); }
+$('pack').onchange = () => { markPack(); ask(false); };
+$('tabfonts').onclick = () => setTab('fonts');
+$('tabdesigns').onclick = () => setTab('designs');
+let looking = null;
+$('q').addEventListener('input', () => {
+  filterFonts(); clearTimeout(looking);
+  looking = setTimeout(() => { $('find').value = $('q').value; if (tab === 'designs') ask(false); else shown = 0; }, 300);
+});
+$('fit').onclick = () => { remember(); $('fit').disabled = true; send({cmd: 'fit', id: wanted = ++seq, design: design()}); };
+$('make').onclick = () => {
+  const big = [$('warn').textContent, riskSaid].filter(Boolean).join('\n'); if (big && !confirm(big + '\n\nSave the file anyway?')) { return; }
+  $('make').disabled = true; send({cmd: 'save', id: ++seq, design: design(), out: window.OUT || null}); };
+
+// ---------------------------------------------------------------- saved designs: every file Hoopstash saves keeps its design, so it opens again with every letter where it was
+$('saved').onclick = () => { adder('Saved designs', el('p', '', 'Looking\u2026'), false); send({cmd: 'recent', id: ++seq, out: window.OUT || null}); };
+function showSaved(r) {
+  const list = el('div', 'savedgrid');
+  if (!r.saved.length) list.append(el('p', 'blurb', 'Nothing saved yet. Every file you make here is kept so you can open it again and change it.'));
+  let renaming = false;
+  for (const d of r.saved) {
+    const box = el('div', 'savedcard'), pic = el('i'), acts = el('div', 'seg');
+    pic.innerHTML = d.svg || '';
+    const open = () => { $('adder').classList.remove('on'); send({cmd: 'open', id: ++seq, path: d.path, out: window.OUT || null}); };
+    pic.onclick = open;
+    const btn = (label, on, act, title) => { const b = el('button', 'act plain small' + (on ? ' lit' : ''), label); b.title = title; b.onclick = act; acts.append(b); };
+    btn('Open', false, open, 'Put it back on the board');
+    btn('New name', false, () => { newName = true; open(); }, 'Same design, type a different name');
+    btn('Sewed well', d.sewn === 'good', () => send({cmd: 'mark', id: ++seq, path: d.path, sewn: d.sewn === 'good' ? '' : 'good', out: window.OUT || null}), 'Remember that this one sewed well');
+    btn('Sewed badly', d.sewn === 'bad', () => send({cmd: 'mark', id: ++seq, path: d.path, sewn: d.sewn === 'bad' ? '' : 'bad', out: window.OUT || null}), 'Remember not to trust this one');
+    box.append(pic, el('b', '', d.text), el('div', 'quiet', new Date(d.when * 1000).toLocaleDateString(undefined, {month: 'short', day: 'numeric'}) + ' \u00b7 ' + d.tail + (d.sewn ? ' \u00b7 sewed ' + (d.sewn === 'good' ? 'well' : 'badly') : '')), acts);
+    list.append(box);
+  }
+  adder('Saved designs', list, false);
+}
+let newName = false;
+function loadDesign(d) {
+  const lost = d.rows.find(r => !cards[r.family]);
+  if (lost) return adder('Could not open that', el('p', '', 'The font ' + lost.family + ' is not here any more.'), false);
+  remember();
+  rows = d.rows.filter(r => !(r.skip && !(r.text || '').trim())).map(r => Object.assign({tweaks: {}, shift: {dx: 0, dy: 0}}, r)); extras = d.extras || []; align = d.align || 'center';
+  base = Object.assign({}, rows[0] || base, {text: undefined}); $('gap').value = d.gap == null ? 0.25 : d.gap;
+  if (d.hoopMM) { hoop = {w: d.hoopMM[0], h: d.hoopMM[1]}; store.set('hoop', hoop); drawHoopPick(); }
+  [...$('align').children].forEach(b => b.classList.toggle('on', b.dataset.a === align));
+  sel = null; cur = 0;
+  if (d.colors) look2.colors = d.colors;
+  drawRows(); drawExtras(); applying(); changed(); retypeSoon();
+  if (newName) { newName = false; setTimeout(() => { focusPiece(0); const box = sayBox(0); if (box) box.select(); }, 300); }
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('adder').classList.contains('on')) $('addCancel').onclick(); });
+
+// ---- adding a font
+let found = null;
+function adder(title, body, canAdd) {
+  $('addTitle').textContent = title; $('addBody').textContent = ''; if (body) $('addBody').append(body);
+  $('addGo').style.display = canAdd ? '' : 'none'; $('addGo').disabled = false; $('adder').classList.add('on');
+}
+function offer(path) {
+  if (/\.dst$/i.test(path)) { setTab('designs'); return send({cmd: 'bring', id: ++seq, path}); }
+  found = {path, id: ++seq};
+  adder('Looking for letters…', el('p', '', path), false);
+  send({cmd: 'inspect', id: found.id, path});
+}
+function showFound(r) {
+  const list = el('div');
+  list.append(el('p', 'blurb', r.fonts.length === 1 ? 'Found this. Give it a name.' : 'Found ' + r.fonts.length + ' fonts. Name them and untick any you do not want.'));
+  for (const f of r.fonts) {
+    const row = el('div', 'found'), tick = el('input'), pic = el('i'), side = el('div'), box = el('input'), joined = el('input'), lab = el('label', 'words');
+    tick.type = 'checkbox'; tick.checked = true; tick.className = 'take'; pic.innerHTML = f.svg;
+    box.type = 'text'; box.value = f.name; joined.type = 'checkbox'; joined.className = 'joined';
+    lab.append(joined, ' Cursive: the letters should join');
+    side.append(box, el('div', 'words', 'Letters found: ' + f.found), el('div', 'words', 'Sizes: ' + f.sizes), lab);
+    row.dataset.key = f.key; row.append(tick, pic, side); list.append(row);
+  }
+  if (r.extra) list.append(el('p', 'words', r.extra));
+  adder('Add a font', list, true);
+}
+
+function onPy(r) {
+  if (r.cmd === 'design') drag.busy = false;
+  if (r.cmd === 'ideas') return showIdeas(r);
+  if (r.cmd === 'incoming') return incoming(r);
+  if (r.cmd === 'arrived' || r.cmd === 'bring') { if (r.error) return adder('Could not add that', el('p', '', r.error), false); shown = 0; return take(r.design, r.design.path); }
+  if (r.cmd === 'recent') return r.error ? adder('Saved designs', el('p', '', r.error), false) : showSaved(r);
+  if (r.cmd === 'open') return r.error ? adder('Could not open that', el('p', '', r.error), false) : loadDesign(r.design);
+  if (r.cmd === 'shelf') return onShelf(r);
+  if (r.cmd === 'mine' || r.cmd === 'hide' || (r.cmd === 'add' && !r.error)) {
+    own = r.cards || []; hidden = new Set(r.hidden || []); if (r.chars) coverage = Object.fromEntries(Object.entries(r.chars).map(([f, c]) => [f, new Set(c)])); renderAll();
+    if (r.cmd === 'add') { $('adder').classList.remove('on'); }
+    if (r.cmd === 'mine' && !brought) { const was = store.get('board', null); brought = true; if (was && !hasWork()) loadDesign(was); }
+    drawRows(); applying();
+  } else if (r.cmd === 'add' || (r.cmd === 'inspect' && found && r.id === found.id && r.error)) {
+    adder('Could not add that', el('p', '', r.error), false);
+  } else if (r.cmd === 'inspect') {
+    if (found && r.id === found.id) showFound(r);
+  } else if (r.cmd === 'card') {
+    if (r.id === waiting) {
+      waiting = null;
+      if (r.text === name()) {
+        const {c, pic} = cards[r.family];
+        pic.innerHTML = r.error ? c.svg : r.svg; quiet(pic, r.error ? c.only || r.error.split('\n')[0] : '');
+      }
+      next();
+    }
+  } else if (r.cmd === 'fit' && r.id === wanted) {
+    $('fit').disabled = false;
+    if (r.error) { $('warn').textContent = r.error; return; }
+    r.rows.forEach((size, i) => { if (rows[i]) rows[i].size = size; });
+    r.extras.forEach((path, i) => { if (extras[i]) extras[i].path = path; });
+    drawRows(); drawExtras(); changed();
+  } else if (r.cmd === 'design' && r.id === wanted) {
+    if (!drag.on) ghost = null;
+    if (r.error) { $('big').innerHTML = emptyBoard(); marks = []; dmarks = []; $('size').textContent = r.error; $('steps').textContent = $('stats').textContent = $('care').textContent = $('warn').textContent = ''; return; }
+    $('big').innerHTML = r.svg; lastCount = r.count; riskSaid = r.risk || ''; $('risk').textContent = riskSaid; paint(); marks = r.marks || []; dmarks = r.dmarks || []; autoFrame(); if (sel && !drag.on && !boxOf(sel)) sel = null; overlay();
+    if (!drag.on && settle()) { drawRows(); changed(); }
+    $('stats').textContent = r.stats || ''; $('care').textContent = r.care || '';
+    $('size').textContent = r.dims; drawSteps(r.steps); $('warn').textContent = r.warn;
+    $('fit').hidden = !r.fit; $('fit').disabled = false;
+    $('make').disabled = false;
+    if (r.warn && !drag.on && asked_fit !== r.id) { const id = r.id; clearTimeout(fitLater); fitLater = setTimeout(() => { if (wanted === id && !drag.on) send({cmd: 'design', id: wanted = asked_fit = ++seq, design: design()}); }, 600); }
+    if (drag.again && drag.on) { drag.again = false; liveChange(); }
+  } else if (r.cmd === 'mark') {
+    r.error ? adder('Saved designs', el('p', '', r.error), false) : showSaved(r);
+  } else if (r.cmd === 'paper') {
+    $('done').textContent = r.error || 'The print page is open. Print it at 100%.'; if (!r.error) send({cmd: 'reveal', path: r.path});
+  } else if (r.cmd === 'save' && waits[r.id]) {
+    const done = waits[r.id]; delete waits[r.id]; done(r);
+  } else if (r.cmd === 'save') {
+    $('make').disabled = false;
+    if (r.error) { $('done').textContent = r.error; return; }
+    $('done').textContent = 'Saved in your Documents, in the Hoopstash folder.' + (r.cut
+      ? ' The cut file is next to it: ' + r.cut.pieces + (r.cut.pieces === 1 ? ' piece, ' : ' pieces, ') + r.cut.w + ' x ' + r.cut.h + ' in. Check your cutter shows that width.'
+      : r.cutError ? ' The cut file could not be drawn.' : '');
+    send({cmd: 'reveal', path: r.path});
+  }
+}
+
+// ---------------------------------------------------------------- how it looks: shirt, thread and fabric colours
+let look2 = store.get('look', {shirt: '#ffffff', colors: [], fabrics: [], photo: null});
+const SHIRTS = ['#ffffff', '#f1ead8', '#c9c9c9', '#222222', '#1d2a4d', '#7a1f2b', '#24533a', '#e7a3b8', '#8fb8de'];
+const FABRIC = ['#d9d2c3', '#b9c7d6'];
+const COLOURS = ['#1f6f8b', '#c0392b', '#1d3557', '#2a9d5c', '#e07a1f', '#8e44ad', '#0b8f8f', '#7a4b12', '#111111', '#d6488a', '#5661d8', '#3c7a3c'];   // the engine's own
+const keepLook = () => { try { store.set('look', look2); } catch (e) {} };
+function paint() {
+  $('big').style.backgroundColor = look2.shirt;
+  const svg = svgEl(); if (!svg) return;
+  if (!svg.dataset.sheen && [...svg.querySelectorAll('path[data-n]')].reduce((n, p) => n + p.getAttribute('d').length, 0) < 260000) {   // each line of thread gets a shadow under it and a shine along it
+    svg.dataset.sheen = 1;
+    for (const p of svg.querySelectorAll('path[data-n]')) {
+      const w = +p.getAttribute('stroke-width'), shadow = p.cloneNode(), shine = p.cloneNode();
+      shadow.dataset.s = 1; shadow.setAttribute('stroke', '#000'); shadow.setAttribute('stroke-opacity', '.22'); shadow.setAttribute('transform', 'translate(' + w * 0.9 + ' ' + w * 1.3 + ')');
+      shine.dataset.s = 1; shine.setAttribute('stroke', '#fff'); shine.setAttribute('stroke-opacity', '.34'); shine.setAttribute('stroke-width', w * 0.36); shine.setAttribute('transform', 'translate(' + -w * 0.12 + ' ' + -w * 0.18 + ')');
+      p.before(shadow); p.after(shine);
+    }
+  }
+  let defs = svg.querySelector('defs.fab'); if (defs) defs.remove();
+  if (look2.photo) {
+    defs = node('defs', {class: 'fab'}); svg.prepend(defs);
+    const p = node('pattern', {id: 'photo', patternUnits: 'userSpaceOnUse', width: 500, height: 500}, defs);
+    node('image', {href: look2.photo, width: 500, height: 500, preserveAspectRatio: 'xMidYMid slice'}, p);
+  }
+  for (const c of svg.querySelectorAll('path.cloth')) c.setAttribute('fill', look2.photo && c.dataset.f === '0' ? 'url(#photo)' : look2.fabrics[c.dataset.f] || FABRIC[c.dataset.f % 2]);
+}
+function swatch(value, pick, title) { const i = el('input'); i.type = 'color'; i.value = value; i.title = title; i.oninput = () => pick(i.value); return i; }
+function colours() {
+  const box = $('lookbox'); if (!box.hidden) { box.hidden = true; return; }
+  box.hidden = false; box.textContent = '';
+  const head = (t) => box.append(el('h4', '', t)), row = () => { const d = el('div', 'seg'); box.append(d); return d; };
+  head('Shirt colour'); const s = row();
+  for (const c of SHIRTS) { const b = el('button', 'dot'); b.style.background = c; b.onclick = () => { look2.shirt = c; keepLook(); paint(); }; s.append(b); }
+  s.append(swatch(look2.shirt, v => { look2.shirt = v; keepLook(); paint(); }, 'Any colour'));
+  head('Thread colours, in sewing order'); const t = row();
+  for (let i = 0; i < (lastCount || 1); i++) { const w = el('label', 'thread'); w.append(el('span', '', String(i + 1)), swatch(look2.colors[i] || COLOURS[i % COLOURS.length], v => { look2.colors[i] = v; keepLook(); changed(); }, 'Colour of step ' + (i + 1))); t.append(w); }
+  head('Applique fabric'); const f = row();
+  const on = el('button', look2.fabric ? 'on' : '', look2.fabric ? 'Fabric shown' : 'Show fabric'); on.onclick = () => { look2.fabric = !look2.fabric; keepLook(); changed(); box.hidden = true; colours(); }; f.append(on);
+  for (let i = 0; i < 2; i++) f.append(swatch(look2.fabrics[i] || FABRIC[i], v => { look2.fabrics[i] = v; look2.fabric = true; if (!i) look2.photo = null; keepLook(); changed(); }, i ? 'Inner fabric' : 'Fabric'));
+  const file = el('input'); file.type = 'file'; file.accept = 'image/*'; file.hidden = true;
+  file.onchange = () => { const r = new FileReader(); r.onload = () => { const img = new Image(); img.onload = () => {
+    const c = document.createElement('canvas'), k = Math.min(1, 600 / Math.max(img.width, img.height)); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    look2.photo = c.toDataURL('image/jpeg', 0.85); look2.fabric = true; keepLook(); changed(); }; img.src = r.result; }; r.readAsDataURL(file.files[0]); };
+  const ph = el('button', '', 'Use a photo of the fabric'); ph.onclick = () => file.click(); f.append(ph, file);
+  const off = el('button', 'act plain small', 'Original colours'); off.onclick = () => { look2 = {shirt: '#ffffff', colors: [], fabrics: [], photo: null}; keepLook(); changed(); box.hidden = true; }; box.append(off);
+}
+// ---------------------------------------------------------------- on a shirt, at real size
+const CHEST = {'Youth S': 15, 'Youth M': 16.5, 'Youth L': 18, 'Adult S': 18, 'Adult M': 20, 'Adult L': 22, 'Adult XL': 24, 'Adult 2XL': 26};
+function onShirt() {
+  if (!svgEl() || !(marks.length + dmarks.length)) return;
+  const box = el('div'), line = el('div', 'seg'), pick = el('select'), down = el('input'), pic = el('div');
+  for (const s in CHEST) pick.append(el('option', '', s));
+  pick.value = store.get('shirtSize', 'Adult M'); down.type = 'range'; down.min = 1; down.max = 12; down.step = 0.25; down.value = 3.5;
+  const draw = () => {
+    store.set('shirtSize', pick.value);
+    const c = CHEST[pick.value], all = union([...marks, ...dmarks]), w = (all.x1 - all.x0) / 254, h = (all.y1 - all.y0) / 254;
+    const shirt = document.createElementNS(NS, 'svg'); shirt.setAttribute('viewBox', [-c * 0.95, -1, c * 1.9, c * 1.45].join(' ')); shirt.style.cssText = 'width:100%;height:56vh';
+    const n = c / 2;
+    node('path', {d: 'M' + [-3.2, 0].join(' ') + 'Q0 2.6 3.2 0L' + [n * 0.95, 1.2] + ' ' + [c * 0.9, n * 0.55] + ' ' + [c * 0.74, n * 0.95] + ' ' + [n, n * 0.7] + ' ' + [n, c * 1.35] + ' ' + [-n, c * 1.35] + ' ' + [-n, n * 0.7] + ' ' + [-c * 0.74, n * 0.95] + ' ' + [-c * 0.9, n * 0.55] + ' ' + [-n * 0.95, 1.2] + 'Z', fill: look2.shirt, stroke: '#888', 'stroke-width': 0.12}, shirt);
+    const art = node('svg', {x: -w / 2, y: +down.value, width: w, height: h, viewBox: [all.x0, all.y0, all.x1 - all.x0, all.y1 - all.y0].join(' ')}, shirt);
+    for (const g of $('big').querySelectorAll('svg > defs.fab, svg > g.layer')) art.append(g.cloneNode(true));
+    pic.textContent = ''; pic.append(shirt, el('p', 'blurb', mm(w) + ' mm wide on a ' + pick.value + ' (about ' + c + ' in across the chest), ' + (+down.value) + ' in below the collar. Real size against the shirt; shirt shape is a guide.'));
+  };
+  pick.onchange = down.oninput = draw; line.append(pick, el('span', '', 'Lower or higher'), down); box.append(line, pic); draw();
+  adder('On a shirt', box, false);
+}
+// an applique word sews in three named steps, so they are shown by name
+function drawSteps(say) {
+  const box = $('steps'), worded = rows.filter(r => (r.text || '').trim());
+  box.textContent = ''; box.className = '';
+  if (!(lastCount === 3 && worded.length && !extras.length && worded.every(r => cards[r.family] && cards[r.family].c.steps === 3))) { box.textContent = say; return; }
+  box.className = 'chips'; box.append(el('b', 'kind', 'Applique'));
+  ['Outline', 'Tack fabric', 'Satin edge'].forEach((t, i) => { const c = el('span', 'step', (i + 1) + '  ' + t); c.dataset.k = i; box.append(c); });
+}
+const markStep = k => { for (const c of $('steps').querySelectorAll('.step')) c.classList.toggle('on', +c.dataset.k === k); };
+// ---------------------------------------------------------------- watch it sew
+let playing = 0;
+function play() {
+  const svg = svgEl(); if (!svg) return;
+  const stop = () => { markStep(-1); clearInterval(playing); playing = 0; $('playbtn').textContent = 'Watch it sew'; for (const p of $('big').querySelectorAll('path[data-n]')) p.style.cssText = ''; $('done').textContent = ''; };
+  if (playing) return stop();
+  sel = null; overlay();
+  let k = 0;
+  const step = () => {
+    if (k >= lastCount) return stop();
+    for (const p of $('big').querySelectorAll('path[data-n]')) {
+      const n = +p.dataset.n; p.style.cssText = n > k ? 'visibility:hidden' : '';
+      if (n === k) { const len = p.getTotalLength(); p.style.cssText = 'stroke-dasharray:' + len + ';stroke-dashoffset:' + len; p.getBoundingClientRect(); p.style.transition = 'stroke-dashoffset 1.6s linear'; p.style.strokeDashoffset = 0; }
+    }
+    markStep(k); $('done').textContent = 'Sewing step ' + (k + 1) + ' of ' + lastCount; k++;
+  };
+  $('playbtn').textContent = 'Stop'; step(); playing = setInterval(step, 1900);
+}
+// ---------------------------------------------------------------- many names, one file each
+const waits = {};
+const ask2 = q => new Promise(res => { q.id = ++seq; waits[q.id] = res; send(q); });
+function manyNames() {
+  const worded = rows.map((r, i) => i).filter(i => rows[i].text.trim());
+  if (!worded.length) return adder('Many names', el('p', '', 'Lay out one name first: font, size and place. Then paste the list.'), false);
+  const k = selRow() >= 0 && rows[selRow()].text.trim() ? selRow() : worded[0];
+  const box = el('div'), list = el('textarea'), go = el('button', 'act', 'Save one file for each'), say = el('p', 'blurb', '');
+  list.rows = 10; list.style.cssText = 'width:100%;font:18px -apple-system;padding:8px'; list.placeholder = 'One name on each line';
+  box.append(el('p', 'blurb', 'Each name takes the place of \u201c' + rows[k].text.trim() + '\u201d. Same font, size and place.'), list, go, say);
+  go.onclick = async () => {
+    const names = list.value.split('\n').map(t => t.trim()).filter(Boolean); if (!names.length) return;
+    go.disabled = true; let good = 0, first = null; const bad = [];
+    for (let n = 0; n < names.length; n++) {
+      say.textContent = 'Making ' + (n + 1) + ' of ' + names.length + ': ' + names[n];
+      const d = JSON.parse(JSON.stringify(design())); d.rows[k].text = names[n]; d.rows[k].tweaks = {};
+      const r = await ask2({cmd: 'save', design: d, out: window.OUT || null});
+      if (r.error) bad.push(names[n] + ' (' + r.error + ')'); else { good++; first = first || r.path; if (r.warn) bad.push(names[n] + ' is bigger than the hoop'); }
+    }
+    go.disabled = false; say.textContent = good + ' files saved in Embroidery Names.' + (bad.length ? ' Look at: ' + bad.join('; ') : '');
+    if (first) send({cmd: 'reveal', path: first});
+  };
+  adder('Many names', box, false);
+}
+// ---------------------------------------------------------------- print, and InStitch
+function printIt() { if (!hasWork()) return; $('done').textContent = 'Making the print file\u2026'; send({cmd: 'paper', id: ++seq, design: design(), out: window.OUT || null}); }
+// ---------------------------------------------------------------- favourite fonts
+let favs = new Set(store.get('favs', []));
+function star(wrap, family) {
+  const b = el('button', 'star' + (favs.has(family) ? ' on' : ''), favs.has(family) ? '\u2605' : '\u2606'); b.title = 'Keep this font at the top';
+  b.onclick = e => { e.stopPropagation(); favs.has(family) ? favs.delete(family) : favs.add(family); store.set('favs', [...favs]); renderAll(); };
+  wrap.append(b);
+}
+$('colbtn').onclick = colours; $('shirtbtn').onclick = onShirt; $('playbtn').onclick = play; $('printbtn').onclick = printIt; $('namesbtn').onclick = manyNames;
+
+// ---------------------------------------------------------------- start
+$('addfont').onclick = () => send({cmd: 'pick'});
+$('addCancel').onclick = () => { found = null; $('adder').classList.remove('on'); };
+$('addGo').onclick = () => {
+  const picks = [...document.querySelectorAll('.found')].filter(r => r.querySelector('.take').checked)
+    .map(r => ({key: r.dataset.key, name: r.querySelector('input[type=text]').value, joined: r.querySelector('.joined').checked}));
+  if (!picks.length) return $('addCancel').onclick();
+  $('addGo').disabled = true; $('addTitle').textContent = 'Adding\u2026';
+  send({cmd: 'add', id: ++seq, path: found.path, picks});
+};
+renderAll();
+base = fresh((cards[store.get('family', '')] || cards[GROUPS[0].cards[0].family]).c);
+drawHoopPick(); setTab('fonts'); ensure(); drawExtras(); drawRows(); applying(); changed();
+$('hoopbtn').onclick = () => { $('hooppop').hidden = !$('hooppop').hidden; };
+document.addEventListener('pointerdown', e => { if (!$('hooppop').contains(e.target) && e.target !== $('hoopbtn')) $('hooppop').hidden = true; }, true);
+$('done').onclick = () => { $('done').textContent = ''; };
+tidy(); frameLabel();
+send({cmd: 'mine', id: ++seq});
+focusPiece(0);
+// ---------------------------------------------------------------- where your files are
+let chosen = [];
+const short = p => p.split(/[\\/]/).filter(Boolean).pop() || p;
+async function showFolders(first) {
+  const got = await call({cmd: 'folders'}); chosen = got.folders || [];
+  const box = el('div'), list = el('div'), add = el('button', 'act', chosen.length ? 'Add another folder' : 'Choose a folder');
+  box.append(el('p', 'blurb', first ? 'Where are your fonts and designs? Pick the folder. Hoopstash only reads it, and nothing leaves this computer.'
+    : 'Hoopstash looks in these folders. Zips in them are unpacked into its own folder.'));
+  for (const f of chosen) {
+    const line = el('p', '', f + '  '), off = el('button', 'act plain small', 'Remove');
+    off.onclick = async () => { await call({cmd: 'setfolders', folders: chosen.filter(x => x !== f)}); refreshShelf(); showFolders(); };
+    line.append(off); list.append(line);
+  }
+  add.onclick = () => browseIn(null, async path => { await call({cmd: 'setfolders', folders: chosen.concat(path)}); refreshShelf(); showFolders(); });
+  box.append(list, add);
+  adder('My folders', box, false);
+}
+function refreshShelf() { shown = 0; if (tab === 'designs') ask(false); setTimeout(look, 300); setTimeout(look, 4000); setTimeout(look, 12000); }
+// look through folders; onFolder takes a folder, onFile (when given) takes a zip or one design
+async function browseIn(path, onFolder, onFile) {
+  const got = await call({cmd: 'browse', path});
+  const box = el('div'), list = el('div');
+  list.style.cssText = 'max-height:46vh;overflow:auto;margin:8px 0';
+  const row = (label, act) => { const b = el('button', 'act plain small', label); b.style.cssText = 'display:block;width:100%;text-align:left;margin:3px 0'; b.onclick = act; list.append(b); };
+  box.append(el('p', 'blurb', got.path === 'drives' ? 'Pick a drive.' : got.path));
+  if (got.error) box.append(el('p', '', got.error));
+  if (got.parent) row('\u2190 Back', () => browseIn(got.parent, onFolder, onFile));
+  for (const d of got.dirs) row('\ud83d\udcc1  ' + short(d), () => browseIn(d, onFolder, onFile));
+  if (onFile) for (const f of got.files) row(short(f), () => onFile(f));
+  box.append(list);
+  if (got.usable) { const use = el('button', 'act', onFile ? 'This folder is a font' : 'Use this folder'); use.onclick = () => onFolder(got.path); box.append(use); }
+  else box.append(el('p', 'blurb', 'Open the folder your files are in.'));
+  adder(onFile ? 'Add a font' : 'Choose a folder', box, false);
+}
+function pickFont() { browseIn(chosen[0] || null, offer, offer); }
+$('foldbtn').onclick = () => showFolders();
+// dropping a file on a web page would leave the page: say what to do instead
+window.addEventListener('dragover', e => e.preventDefault());
+window.addEventListener('drop', e => { e.preventDefault(); adder('Add that', el('p', '', 'Use + Font, or put the file in one of your folders.'), false); });
+call({cmd: 'folders'}).then(got => { chosen = got.folders || []; if (!got.chosen) showFolders(true); });
+</script></body></html>
