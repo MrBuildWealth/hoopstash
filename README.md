@@ -6,7 +6,9 @@ The embroidery fonts and designs you already own, in one place. Type a name, see
 
 It is a program on your own computer. Nothing is uploaded. There is no account. Click **Your name and logo**, top left, to make it yours: your name and logo show on the screen, in the Dock while it is open, and on the pages you print.
 
-![Hoopstash](docs/screen.jpg)
+![A 36 second walkthrough: type a name, curve it, move a letter, add a design, save](docs/demo.gif)
+
+[Watch it in full quality](https://github.com/MrBuildWealth/hoopstash/raw/trunk/docs/walkthrough.mp4). The video uses the starter letters and three simple shapes made for it.
 
 The first time it opens, it asks you to agree to [a few plain terms](TERMS.md).
 
