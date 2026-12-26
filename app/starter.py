@@ -93,5 +93,5 @@ def make(folder):
             path = os.path.join(d, '%04X.dst' % ord(ch))
             if not os.path.exists(path):
                 m.write(path, stitch(strokes, inches * 254), ch)
-        with open(os.path.join(d, 'metrics.json'), 'w') as fh:
+        with open(os.path.join(d, 'metrics.json'), 'w', encoding='utf-8') as fh:
             json.dump(m.measure(d), fh)

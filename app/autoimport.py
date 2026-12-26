@@ -12,13 +12,13 @@ MAX_ZIP = 400_000_000; MAX_DST = 6_000_000
 _lock = threading.Lock(); _done = []; _busy = False
 
 def load():
-    try: return json.load(open(STATE))
+    try: return json.load(open(STATE, encoding='utf-8'))
     except (OSError, ValueError): return {}
 
 def save(st):
     os.makedirs(m.MINE, exist_ok=True)
     tmp = STATE + '.new'
-    with open(tmp, 'w') as f: json.dump(st, f)
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(st, f)
     os.replace(tmp, STATE)
 
 def zips():

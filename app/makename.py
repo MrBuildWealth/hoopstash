@@ -95,7 +95,7 @@ def measure(folder):
 class Font:
     def __init__(self, folder):
         cache = os.path.join(folder, 'metrics.json')   # written when the app is built
-        m = json.load(open(cache)) if os.path.exists(cache) else measure(folder)
+        m = json.load(open(cache, encoding='utf-8')) if os.path.exists(cache) else measure(folder)
         h = self.h = m['h']; self.n = m['n']
         self.g = Glyphs(folder, h)
         med = lambda s, d: statistics.median([h[c] for c in s if c in h] or [d])
@@ -133,7 +133,7 @@ def own_settings():
     except OSError: return
     for n in names:
         try:
-            if json.load(open(os.path.join(MINE, 'fonts', n, 'font.json'))).get('joined'): SCRIPT.add(n)
+            if json.load(open(os.path.join(MINE, 'fonts', n, 'font.json'), encoding='utf-8')).get('joined'): SCRIPT.add(n)
         except (OSError, ValueError): pass
 
 def profile(blocks, top):
@@ -280,12 +280,12 @@ def kinds():
     """family -> (which list it sits in, whether it is raised puff lettering)."""
     if not _kinds:
         try:
-            t = open(os.path.join(HERE, 'cards.js')).read()
+            t = open(os.path.join(HERE, 'cards.js'), encoding='utf-8').read()
             for g in json.loads(t[t.index('['):t.rindex(']') + 1]):
                 for c in g['cards']: _kinds[c['family']] = (g['title'], bool(c.get('puff')))
         except (OSError, ValueError): pass
         for f, d in families().items():
-            try: _kinds.setdefault(f, ('', bool(json.load(open(os.path.join(d, 'card.json'))).get('puff'))))
+            try: _kinds.setdefault(f, ('', bool(json.load(open(os.path.join(d, 'card.json'), encoding='utf-8')).get('puff'))))
             except (OSError, ValueError): pass
     return _kinds
 

@@ -158,7 +158,7 @@ def thumb(path):
     """The picture, size and step count of one design. Kept on disk after the first drawing, so the shelf opens fast the next time."""
     try:
         key = os.path.join(CACHE, _stamp(path) + '.json')
-        return json.load(open(key))
+        return json.load(open(key, encoding='utf-8'))
     except (OSError, ValueError):
         key = None
     blocks = m.read(path)
@@ -168,7 +168,7 @@ def thumb(path):
         os.makedirs(CACHE, exist_ok=True)
         key = os.path.join(CACHE, _stamp(path) + '.json')
         tmp = key + '.%d' % os.getpid()
-        with open(tmp, 'w') as f: json.dump(out, f)
+        with open(tmp, 'w', encoding='utf-8') as f: json.dump(out, f)
         os.replace(tmp, key)
     except OSError:
         pass
@@ -417,13 +417,13 @@ def card(f, note=''):
 
 # ---- fonts the person adds
 def _state():
-    try: return json.load(open(os.path.join(m.MINE, 'state.json')))
+    try: return json.load(open(os.path.join(m.MINE, 'state.json'), encoding='utf-8'))
     except (OSError, ValueError): return {'hidden': []}
 
 def _save_state(st):
     os.makedirs(m.MINE, exist_ok=True)
     tmp = os.path.join(m.MINE, 'state.json.new')
-    with open(tmp, 'w') as f: json.dump(st, f)
+    with open(tmp, 'w', encoding='utf-8') as f: json.dump(st, f)
     os.replace(tmp, os.path.join(m.MINE, 'state.json'))
 
 def mine():
@@ -431,7 +431,7 @@ def mine():
     root = os.path.join(m.MINE, 'fonts')
     for f in sorted(os.listdir(root)) if os.path.isdir(root) else []:
         try:
-            c = json.load(open(os.path.join(root, f, 'card.json'))); c['mine'] = True; out.append(c)
+            c = json.load(open(os.path.join(root, f, 'card.json'), encoding='utf-8')); c['mine'] = True; out.append(c)
         except (OSError, ValueError): pass
     return {'cards': out, 'hidden': _state().get('hidden', []), 'chars': {f: m.chars_of(f) for f in m.families()}}
 
@@ -490,13 +490,13 @@ def add(path, picks):
         name = free_name(importer.clean_name(p['name']) or fonts[p['key']]['title'])
         dest = os.path.join(m.MINE, 'fonts', name); os.makedirs(dest)
         importer.install(fonts[p['key']], dest)
-        with open(os.path.join(dest, 'font.json'), 'w') as fh: json.dump({'joined': bool(p.get('joined')), 'from': path}, fh)
+        with open(os.path.join(dest, 'font.json'), 'w', encoding='utf-8') as fh: json.dump({'joined': bool(p.get('joined')), 'from': path}, fh)
         if p.get('joined'): m.SCRIPT.add(name)
         for s in sizes(name):
             d = os.path.join(dest, s)
-            with open(os.path.join(d, 'metrics.json'), 'w') as fh: json.dump(m.measure(d), fh)
+            with open(os.path.join(d, 'metrics.json'), 'w', encoding='utf-8') as fh: json.dump(m.measure(d), fh)
         c = card(name, 'Added by you.')
-        with open(os.path.join(dest, 'card.json'), 'w') as fh: json.dump(c, fh)
+        with open(os.path.join(dest, 'card.json'), 'w', encoding='utf-8') as fh: json.dump(c, fh)
         done.append(name)
     m._kinds.clear()
     return {'added': done}
@@ -562,7 +562,7 @@ def recent(out=None):
         if f.endswith('.make.json'):
             p = os.path.join(root, f)
             try:
-                d = json.load(open(p)); found.append({'path': p, 'text': d.get('text', ''), 'tail': d.get('tail', ''), 'when': os.path.getmtime(p), 'sewn': d.get('sewn'), 'colors': d.get('design', {}).get('colors')})
+                d = json.load(open(p, encoding='utf-8')); found.append({'path': p, 'text': d.get('text', ''), 'tail': d.get('tail', ''), 'when': os.path.getmtime(p), 'sewn': d.get('sewn'), 'colors': d.get('design', {}).get('colors')})
             except (OSError, ValueError):
                 pass
     found.sort(key=lambda x: -x['when'])
@@ -574,10 +574,10 @@ def recent(out=None):
     return {'saved': found[:60]}
 
 def mark(path, sewn, out=None):
-    d = dict(opened(path, out)); whole = json.load(open(path))
+    d = dict(opened(path, out)); whole = json.load(open(path, encoding='utf-8'))
     whole['sewn'] = sewn if sewn in ('good', 'bad') else None
     mtime = os.path.getmtime(path)
-    with open(path, 'w') as fh:
+    with open(path, 'w', encoding='utf-8') as fh:
         json.dump(whole, fh)
     os.utime(path, (mtime, mtime))
     return recent(out)
@@ -595,7 +595,7 @@ def paper_for(q):
 def opened(path, out=None):
     if not path.endswith('.make.json') or os.path.dirname(os.path.abspath(path)) != os.path.abspath(out or m.OUT):
         raise ValueError('That is not one of your saved designs.')
-    return {'design': json.load(open(path))['design']}
+    return {'design': json.load(open(path, encoding='utf-8'))['design']}
 
 def ours(path):
     """True for a file Hoopstash itself put down: one opened by hand, or one dropped in."""
@@ -658,14 +658,14 @@ def handle(q):
                 if extras: tail += ' with %d design%s' % (len(extras), '' if len(extras) == 1 else 's')
             reply['path'] = m.save(blocks, text, tail, q.get('out') or m.OUT)
             try:   # the design itself, beside the file, so it can be opened again and changed later
-                with open(reply['path'][:-4] + '.make.json', 'w') as fh:
+                with open(reply['path'][:-4] + '.make.json', 'w', encoding='utf-8') as fh:
                     json.dump({'text': text, 'tail': tail, 'design': {k: v for k, v in q['design'].items() if k != 'showHoop'}}, fh)
             except OSError:
                 pass
             try:   # the fabric shapes for a cutting machine, beside the file
                 cut = cutfile.draw(cloth)
                 if cut:
-                    with open(reply['path'][:-4] + ' - cut.svg', 'x') as fh:
+                    with open(reply['path'][:-4] + ' - cut.svg', 'x', encoding='utf-8') as fh:
                         fh.write(cut[0])
                     reply['cut'] = {'path': reply['path'][:-4] + ' - cut.svg', 'w': round(cut[1] / 25.4, 2), 'h': round(cut[2] / 25.4, 2), 'fabrics': cut[3], 'pieces': cut[4]}
             except Exception as e:   # the stitch file is saved whatever happens to the cut file

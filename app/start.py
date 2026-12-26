@@ -13,7 +13,7 @@ import os, sys, json, time, base64, string, hashlib, threading, subprocess, urll
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 if sys.stdout is None:   # started without a black window (pythonw)
-    sys.stdout = sys.stderr = open(os.devnull, 'w')
+    sys.stdout = sys.stderr = open(os.devnull, 'w', encoding='utf-8')
 if sys.version_info < (3, 8):
     sys.exit('Hoopstash needs Python 3.8 or newer. Get it from https://www.python.org/downloads/')
 HERE = os.path.dirname(os.path.abspath(__file__))
