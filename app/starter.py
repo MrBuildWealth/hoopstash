@@ -84,8 +84,8 @@ def stitch(strokes, height):
 
 def make(folder):
     """Write the starter font under `folder`, once."""
-    for inches in (1, 2, 3):
-        d = os.path.join(folder, NAME, '%d in' % inches)
+    for inches in (0.75, 1, 2, 3):
+        d = os.path.join(folder, NAME, '%g in' % inches)
         if os.path.exists(os.path.join(d, 'metrics.json')):
             continue
         os.makedirs(d, exist_ok=True)

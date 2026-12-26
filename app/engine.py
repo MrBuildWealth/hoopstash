@@ -256,8 +256,6 @@ def layout(q):
     x0, y0, x1, y1 = m.box(blocks); w, h = (x1 - x0) / 254, (y1 - y0) / 254
     n = len(blocks)
     steps = '1 colour step: the machine never stops' if n == 1 else '%d colour steps: the machine stops %d time%s' % (n, n - 1, '' if n == 2 else 's')
-    if len(counts) > 1:
-        steps += ' (' + ', '.join('%s %d' % (f, c) for f, c, _ in counts) + ')'
     if any(not g for *_, g in counts):
         steps += '. Some letters in this font are built differently, so it sews letter by letter'
     if short:

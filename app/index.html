@@ -5,7 +5,7 @@
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%}
 body{font:13px -apple-system,sans-serif;background:var(--table);color:var(--ink);overflow:hidden;display:flex;flex-direction:column;-webkit-font-smoothing:antialiased}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 .quiet{color:var(--soft);font-size:12px}
 .warn{color:#9a5200;font-size:12px}
@@ -65,7 +65,7 @@ p.blurb{color:var(--soft);margin-bottom:8px;font-size:12px}
 .pic svg{width:100%;height:100%}
 .pic.no{color:#a33;text-align:center;white-space:pre-line;font-size:12px}
 .card h3{font-size:11.5px;font-weight:500;color:var(--soft);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.words,.parts,.card .warn{display:none}
+.card .words,.parts,.card .warn{display:none}
 .design select{margin-top:6px;width:100%;font-size:12px}
 .wrap{position:relative;display:flex;min-width:0}
 .hide{position:absolute;top:5px;right:5px;font-size:11px;border:0;background:#fff;color:var(--soft);border-radius:6px;padding:1px 6px;cursor:pointer;opacity:0}
@@ -373,7 +373,7 @@ const fresh = c => ({family: c.family, size: near(c, 1), spacing: 0, curve: 0, t
 const mm = v => (v * 25.4).toFixed(0);
 
 // ---- the hoop: what the person sews on, in millimetres, drawn to scale behind everything
-const PRESETS = [['360 \u00d7 200 mm  (your machine)', 360, 200], ['100 \u00d7 100 mm  (4 \u00d7 4 in)', 100, 100], ['130 \u00d7 180 mm  (5 \u00d7 7 in)', 130, 180], ['160 \u00d7 260 mm  (6 \u00d7 10 in)', 160, 260], ['200 \u00d7 300 mm  (8 \u00d7 12 in)', 200, 300]];
+const PRESETS = [['360 \u00d7 200 mm', 360, 200], ['100 \u00d7 100 mm  (4 \u00d7 4 in)', 100, 100], ['130 \u00d7 180 mm  (5 \u00d7 7 in)', 130, 180], ['160 \u00d7 260 mm  (6 \u00d7 10 in)', 160, 260], ['200 \u00d7 300 mm  (8 \u00d7 12 in)', 200, 300]];
 let hoop = store.get('hoop', {w: 180, h: 130}), mine = store.get('myHoops', []);
 function drawHoopPick() {
   const p = $('hoopPick'); p.textContent = '';
@@ -431,8 +431,8 @@ function splitLines(i, lines, upTo) {
   const old = rows[i], keep = Math.max(0, lines.indexOf(old.text));
   const made = lines.map((t, k) => { if (k === keep) { setText(old, t); return old; } return Object.assign(blankRow(old), {text: t, skip: !t.trim()}); });
   if (keep) { made[0].beside = old.beside; made[0].over = old.over; old.beside = old.over = false; }
-  rows.splice(i, 1, ...made); sel = null; cur = i + upTo.length - 1;
-  drawRows(); focusPiece(cur, upTo[upTo.length - 1].length); applying(); changed(); retypeSoon();
+  rows.splice(i, 1, ...made); sel = null; const to = cur = i + upTo.length - 1;
+  drawRows(); focusPiece(to, upTo[upTo.length - 1].length); applying(); changed(); retypeSoon();
 }
 function addPiece() {
   ensure();
@@ -577,7 +577,7 @@ function applying() {
 
 // ---- asking the engine for the picture
 const design = () => ({rows, extras, align, gap: parseFloat($('gap').value), hoopMM: [hoop.w, hoop.h], colors: look2.colors, fabric: !!look2.fabric});
-let lastCount = 1, riskSaid = '';
+let lastCount = 1, riskSaid = '', missing = [];
 const hasWork = () => rows.some(r => r.text.trim()) || extras.length;
 function emptyBoard() {
   const w = hoop.w * 10, h = hoop.h * 10, pad = Math.max(w, h) * 0.03, fs = Math.max(h / 40, 22);
@@ -938,7 +938,7 @@ function incoming(r) {
     if (b.fresh) { shown = 0; if (tab === 'designs') ask(false); continue; }
     const line = el('div');
     if (b.count) line.append(el('span', '', 'New: ' + b.pack + ', ' + b.count + ' design' + (b.count === 1 ? '' : 's') + ' added. '));
-    if (b.count) { const see = el('button', 'act plain small', 'Show them'); see.onclick = () => { $('q').value = b.pack; $('find').value = b.pack; $('pack').value = ''; shown = 0; setTab('designs'); ask(false); line.remove(); }; line.append(see); }
+    if (b.count) { const see = el('button', 'act plain small', 'Show them'); see.onclick = () => { setTab('designs'); $('find').value = b.pack; $('pack').value = ''; shown = 0; ask(false); line.remove(); }; line.append(see); }
     if (b.font) { line.append(el('span', '', (b.count ? '' : 'New: ' + b.pack + '. ') + 'It has letters in it. ')); const add = el('button', 'act plain small', 'Add it as a font'); add.onclick = () => { offer(b.font); line.remove(); }; line.append(add); }
     const no = el('button', 'act plain small', 'OK'); no.onclick = () => line.remove(); line.append(no);
     $('news').append(line);
@@ -949,7 +949,7 @@ const look = () => send({cmd: 'incoming', id: ++seq});
 setInterval(look, 45000); window.addEventListener('focus', look); setTimeout(look, 2500);
 $('reset').onclick = () => { remember(); rows.forEach(r => { r.tweaks = {}; r.shift = {dx: 0, dy: 0}; r.turn = 0; }); extras.forEach(e => { e.dx = 0; e.dy = 0; e.turn = 0; }); zoom = {k: 1, x: 0, y: 0}; sel = null; drawRows(); drawExtras(); applying(); changed(); };
 function arrived(path) { send({cmd: 'arrived', id: ++seq, path}); }
-$('clear').onclick = () => { if (!hasWork()) return; remember(); rows = []; extras = []; sel = null; cur = 0; drawExtras(); drawRows(); applying(); changed(); retypeSoon(); };
+$('clear').onclick = () => { if (!hasWork()) return; remember(); rows = []; extras = []; sel = null; cur = 0; base = {family: base.family, size: base.size, spacing: 0, curve: 0, tweaks: {}, shift: {dx: 0, dy: 0}}; zoom = {k: 1, x: 0, y: 0}; drawExtras(); drawRows(); applying(); changed(); retypeSoon(); };
 function retypeSoon() { clearTimeout(timer); timer = setTimeout(() => { if (name() !== cardsShow) retype(); }, 450); }
 document.addEventListener('keydown', e => {
   if ($('adder').classList.contains('on')) return;
@@ -1075,7 +1075,7 @@ $('q').addEventListener('input', () => {
 });
 $('fit').onclick = () => { remember(); $('fit').disabled = true; send({cmd: 'fit', id: wanted = ++seq, design: design()}); };
 $('make').onclick = () => {
-  const big = [$('warn').textContent, riskSaid].filter(Boolean).join('\n'); if (big && !confirm(big + '\n\nSave the file anyway?')) { return; }
+  const big = [missing.length && 'None of your fonts has ' + missing.join(' ') + ', so it would be left out of the file.', $('warn').textContent, riskSaid].filter(Boolean).join('\n'); if (big && !confirm(big + '\n\nSave the file anyway?')) { return; }
   $('make').disabled = true; send({cmd: 'save', id: ++seq, design: design(), out: window.OUT || null}); };
 
 // ---------------------------------------------------------------- saved designs: every saved file keeps its design, so it opens again with every letter where it was
@@ -1120,7 +1120,7 @@ let found = null;
 function adder(title, body, canAdd) {
   $('addTitle').textContent = title; $('addBody').textContent = ''; if (body) $('addBody').append(body);
   $('addbox').classList.toggle('narrow', title === 'My folders' || title === 'Your name and logo' || title === 'Your logo');
-  $('addCancel').textContent = 'Cancel'; $('addGo').style.display = canAdd ? '' : 'none'; $('addGo').disabled = false; $('adder').classList.add('on');
+  $('addCancel').textContent = canAdd ? 'Cancel' : 'Close'; $('addGo').style.display = canAdd ? '' : 'none'; $('addGo').disabled = false; $('adder').classList.add('on');
 }
 function offer(path) {
   if (/\.dst$/i.test(path)) { setTab('designs'); return send({cmd: 'bring', id: ++seq, path}); }
@@ -1178,7 +1178,7 @@ function onPy(r) {
   } else if (r.cmd === 'design' && r.id === wanted) {
     if (!drag.on) ghost = null;
     if (r.error) { $('big').innerHTML = emptyBoard(); marks = []; dmarks = []; $('size').textContent = r.error; $('steps').textContent = $('stats').textContent = $('care').textContent = $('warn').textContent = ''; return; }
-    $('big').innerHTML = r.svg; lastCount = r.count; riskSaid = r.risk || ''; $('risk').textContent = riskSaid; paint(); marks = r.marks || []; dmarks = r.dmarks || []; autoFrame(); if (sel && !drag.on && !boxOf(sel)) sel = null; overlay();
+    $('big').innerHTML = r.svg; lastCount = r.count; riskSaid = r.risk || ''; missing = r.missing || []; $('risk').textContent = riskSaid; paint(); marks = r.marks || []; dmarks = r.dmarks || []; autoFrame(); if (sel && !drag.on && !boxOf(sel)) sel = null; overlay();
     if (!drag.on && settle()) { drawRows(); changed(); }
     $('stats').textContent = r.stats || ''; $('care').textContent = r.care || '';
     $('size').textContent = r.dims; drawSteps(r.steps); $('warn').textContent = r.warn;
@@ -1250,8 +1250,9 @@ function colours() {
 }
 // ---------------------------------------------------------------- on a shirt, at real size
 const CHEST = {'Youth S': 15, 'Youth M': 16.5, 'Youth L': 18, 'Adult S': 18, 'Adult M': 20, 'Adult L': 22, 'Adult XL': 24, 'Adult 2XL': 26};
+function nameFirst() { $('done').textContent = 'Type a name first, or pick a design.'; }
 function onShirt() {
-  if (!svgEl() || !(marks.length + dmarks.length)) return;
+  if (!svgEl() || !(marks.length + dmarks.length)) return nameFirst();
   const box = el('div'), line = el('div', 'seg'), pick = el('select'), down = el('input'), pic = el('div');
   for (const s in CHEST) pick.append(el('option', '', s));
   pick.value = store.get('shirtSize', 'Adult M'); down.type = 'range'; down.min = 1; down.max = 12; down.step = 0.25; down.value = 3.5;
@@ -1263,7 +1264,7 @@ function onShirt() {
     node('path', {d: 'M' + [-3.2, 0].join(' ') + 'Q0 2.6 3.2 0L' + [n * 0.95, 1.2] + ' ' + [c * 0.9, n * 0.55] + ' ' + [c * 0.74, n * 0.95] + ' ' + [n, n * 0.7] + ' ' + [n, c * 1.35] + ' ' + [-n, c * 1.35] + ' ' + [-n, n * 0.7] + ' ' + [-c * 0.74, n * 0.95] + ' ' + [-c * 0.9, n * 0.55] + ' ' + [-n * 0.95, 1.2] + 'Z', fill: look2.shirt, stroke: '#888', 'stroke-width': 0.12}, shirt);
     const art = node('svg', {x: -w / 2, y: +down.value, width: w, height: h, viewBox: [all.x0, all.y0, all.x1 - all.x0, all.y1 - all.y0].join(' ')}, shirt);
     for (const g of $('big').querySelectorAll('svg > defs.fab, svg > g.layer')) art.append(g.cloneNode(true));
-    pic.textContent = ''; pic.append(shirt, el('p', 'blurb', mm(w) + ' mm wide on a ' + pick.value + ' (about ' + c + ' in across the chest), ' + (+down.value) + ' in below the collar. Real size against the shirt; shirt shape is a guide.'));
+    pic.textContent = ''; pic.append(shirt, el('p', 'blurb', mm(w) + ' mm wide on ' + (/^[AEIOU]/.test(pick.value) ? 'an ' : 'a ') + pick.value + ' (about ' + c + ' in across the chest), ' + (+down.value) + ' in below the collar. Real size against the shirt; shirt shape is a guide.'));
   };
   pick.onchange = down.oninput = draw; line.append(pick, el('span', '', 'Lower or higher'), down); box.append(line, pic); draw();
   adder('On a shirt', box, false);
@@ -1280,7 +1281,7 @@ const markStep = k => { for (const c of $('steps').querySelectorAll('.step')) c.
 // ---------------------------------------------------------------- watch it sew
 let playing = 0;
 function play() {
-  const svg = svgEl(); if (!svg) return;
+  const svg = svgEl(); if (!svg || !hasWork()) return nameFirst();
   const stop = () => { markStep(-1); clearInterval(playing); playing = 0; $('playbtn').textContent = 'Watch it sew'; for (const p of $('big').querySelectorAll('path[data-n]')) p.style.cssText = ''; $('done').textContent = ''; };
   if (playing) return stop();
   sel = null; overlay();
@@ -1303,7 +1304,7 @@ function manyNames() {
   if (!worded.length) return adder('Many names', el('p', '', 'Lay out one name first: font, size and place. Then paste the list.'), false);
   const k = selRow() >= 0 && rows[selRow()].text.trim() ? selRow() : worded[0];
   const box = el('div'), list = el('textarea'), go = el('button', 'act', 'Save one file for each'), say = el('p', 'blurb', '');
-  list.rows = 10; list.style.cssText = 'width:100%;font:18px -apple-system;padding:8px'; list.placeholder = 'One name on each line';
+  list.rows = 10; list.style.cssText = 'width:100%;font-size:18px;padding:8px;box-sizing:border-box'; list.placeholder = 'One name on each line';
   box.append(el('p', 'blurb', 'Each name takes the place of \u201c' + rows[k].text.trim() + '\u201d. Same font, size and place.'), list, go, say);
   go.onclick = async () => {
     const names = list.value.split('\n').map(t => t.trim()).filter(Boolean); if (!names.length) return;
@@ -1312,15 +1313,15 @@ function manyNames() {
       say.textContent = 'Making ' + (n + 1) + ' of ' + names.length + ': ' + names[n];
       const d = JSON.parse(JSON.stringify(design())); d.rows[k].text = names[n]; d.rows[k].tweaks = {};
       const r = await ask2({cmd: 'save', design: d, out: window.OUT || null});
-      if (r.error) bad.push(names[n] + ' (' + r.error + ')'); else { good++; first = first || r.path; if (r.warn) bad.push(names[n] + ' is bigger than the hoop'); }
+      if (r.error) bad.push(names[n] + ' (' + r.error + ')'); else { good++; first = first || r.path; if (r.warn) bad.push(names[n] + ' is bigger than the hoop'); if ((r.missing || []).length) bad.push(names[n] + ' is missing ' + r.missing.join(' ')); }
     }
-    go.disabled = false; say.textContent = good + ' files saved in Embroidery Names.' + (bad.length ? ' Look at: ' + bad.join('; ') : '');
+    go.disabled = false; say.textContent = good + (good === 1 ? ' file' : ' files') + ' saved in your Documents, in the Hoopstash folder.' + (bad.length ? ' Look at: ' + bad.join('; ') : '');
     if (first) send({cmd: 'reveal', path: first});
   };
   adder('Many names', box, false);
 }
 // ---------------------------------------------------------------- print, and InStitch
-function printIt() { if (!hasWork()) return; $('done').textContent = 'Making the print file\u2026'; send({cmd: 'paper', id: ++seq, design: design(), out: window.OUT || null}); }
+function printIt() { if (!hasWork()) return nameFirst(); $('done').textContent = 'Making the print file\u2026'; send({cmd: 'paper', id: ++seq, design: design(), out: window.OUT || null}); }
 // ---------------------------------------------------------------- favourite fonts
 let favs = new Set(store.get('favs', []));
 function star(wrap, family) {
@@ -1361,7 +1362,9 @@ function showTerms(next) {
   veil.id = 'terms'; box.append(el('h2', '', 'Before you start'));
   for (const [head, text] of TERMS) { const line = el('p'); line.append(el('b', '', head + ' '), text); box.append(line); }
   site.href = 'https://mrbuildwealth.com'; site.target = '_blank'; site.rel = 'noopener'; from.append(site);
-  agree.onclick = async () => { agree.disabled = true; await call({cmd: 'agree'}); veil.remove(); next(); };
+  const behind = on => document.querySelectorAll('#top, #cols').forEach(e => { e.inert = on; });
+  agree.onclick = async () => { agree.disabled = true; await call({cmd: 'agree'}); behind(false); veil.remove(); next(); };
+  behind(true);
   box.append(agree, from); veil.append(box); veil.onkeydown = e => e.stopPropagation(); document.body.append(veil);
   document.activeElement && document.activeElement.blur(); agree.focus();
 }
@@ -1396,6 +1399,7 @@ async function browseIn(path, onFolder, onFile) {
   for (const d of got.dirs) row('\ud83d\udcc1  ' + short(d), () => browseIn(d, onFolder, onFile));
   if (onFile) for (const f of got.files) row(short(f), () => onFile(f));
   box.append(list);
+  if (!onFile && got.files.length) box.append(el('p', 'blurb', got.files.length + (got.files.length === 1 ? ' zip or design file is' : ' zips and design files are') + ' in this folder.'));
   if (got.usable) { const use = el('button', 'act', onFile ? 'This folder is a font' : 'Use this folder'); use.onclick = () => onFolder(got.path); box.append(use); }
   else box.append(el('p', 'blurb', 'Open the folder your files are in.'));
   adder(onFile ? 'Add a font' : 'Choose a folder', box, false);
