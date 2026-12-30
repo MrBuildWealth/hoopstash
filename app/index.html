@@ -172,7 +172,7 @@ button.ib{width:30px;min-width:30px;padding:0!important;display:inline-flex;alig
 .step{display:inline-block;background:var(--tint);color:var(--ink);border-radius:20px;padding:1px 10px;margin-right:6px;white-space:pre}
 .step.on{background:var(--accent);color:#fff}
 #warn{color:#b3261e;font-weight:600;font-size:12px;line-height:1.35;margin-top:2px}
-#fit,#stack,#fitfonts{display:block;margin-top:5px}
+#fit,#stack,#fitfonts,#usehoop{display:block;margin-top:5px}
 #warn:empty{display:none}
 #shelfGrid .design select{display:none}
 #steps.chips .step{cursor:pointer}
@@ -335,7 +335,7 @@ button.even.lit{background:var(--tint);border-color:var(--accent);color:var(--ac
   </aside>
   <section id="stage">
     <div id="boardwrap"><div id="big"></div><div id="done" title="Click to close"></div>
-      <div id="readout" hidden><div id="size"></div><div id="stats"></div><div id="warn"></div><button class="act plain small" id="fit" hidden>Fit the hoop</button><button class="act plain small" id="fitfonts" hidden>Show fonts that fit</button><button class="act plain small" id="stack" hidden>Put the words on two lines</button><details id="notes" hidden><summary>Check before sewing</summary><div id="risk"></div><div id="care"></div></details><div id="steps"></div></div>
+      <div id="readout" hidden><div id="size"></div><div id="stats"></div><div id="warn"></div><button class="act plain small" id="usehoop" hidden></button><button class="act plain small" id="fit" hidden>Fit the hoop</button><button class="act plain small" id="fitfonts" hidden>Show fonts that fit</button><button class="act plain small" id="stack" hidden>Put the words on two lines</button><details id="notes" hidden><summary>Check before sewing</summary><div id="risk"></div><div id="care"></div></details><div id="steps"></div></div>
       <div id="pickbar"></div>
       <div id="letters" hidden></div>
       <div id="zoombar"><button class="act plain small" id="arrange" title="Ready-made layouts for your words">Arrange</button><button class="act plain small ib" id="snapbtn" title="Snapping: things line up while you drag. Hold Option to place freely."><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v8a7 7 0 0 0 14 0V4h-4v8a3 3 0 0 1-6 0V4zM5 8h4M15 8h4"/></svg><span class="sr">Snap on</span></button><button class="act plain small ib" id="zout" title="Zoom out (&#8984;&minus;)">&minus;</button><button class="act plain small" id="zpct" title="Back to the whole hoop (&#8984;0)">100%</button><button class="act plain small ib" id="zin" title="Zoom in (&#8984;+)">+</button><button class="act plain small ib" id="zdesign" title="Fit the design (&#8984;1)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5M9 9h6v6H9z"/></svg><span class="sr">Fit design</span></button></div></div>
@@ -479,6 +479,16 @@ const mm = v => (v * 25.4).toFixed(0);
 // ---- the hoop: what the person sews on, in millimetres, drawn to scale behind everything
 const PRESETS = [['360 \u00d7 200 mm  (14 \u00d7 8 in)', 360, 200], ['100 \u00d7 100 mm  (4 \u00d7 4 in)', 100, 100], ['130 \u00d7 180 mm  (5 \u00d7 7 in)', 130, 180], ['160 \u00d7 260 mm  (6 \u00d7 10 in)', 160, 260], ['200 \u00d7 300 mm  (8 \u00d7 12 in)', 200, 300]];
 let hoop = store.get('hoop', {w: 180, h: 130}), mine = store.get('myHoops', []);
+// too big for this hoop, but another one holds it: one press changes over
+function offerHoop(warn) {
+  const b = $('usehoop'); b.hidden = true;
+  if (!/bigger than/i.test(warn || '')) return;
+  const all = union(marks.concat(dmarks)); if (!all) return;
+  const w = (all.x1 - all.x0) / 10, h = (all.y1 - all.y0) / 10;
+  const hold = PRESETS.map(([, a, c]) => w <= a && h <= c ? [a, c] : w <= c && h <= a ? [c, a] : null).filter(Boolean).sort((x, y) => x[0] * x[1] - y[0] * y[1])[0];
+  if (!hold) return;
+  b.textContent = 'Use the ' + hold[0] + ' \u00d7 ' + hold[1] + ' hoop'; b.hidden = false; b.onclick = () => { b.hidden = true; setHoop(hold[0], hold[1]); };
+}
 function drawHoopPick() {
   const p = $('hoopPick'); p.textContent = '';
   const add = (label, w, h) => { const o = el('option', '', label); o.value = w + 'x' + h; p.append(o); };
@@ -1604,7 +1614,7 @@ function onPy(r) {
     for (const b of $('extralist').querySelectorAll('button.apart')) { const d = dmarks.find(m => m.e === +b.dataset.e); b.hidden = !(d && d.parts > 1); }
     for (const b of $('extralist').querySelectorAll('button.twin')) twinFits(b);
     pieceThumbs();
-    $('fit').hidden = !r.fit; $('fit').disabled = false; $('stack').hidden = !(/bigger than/.test(r.warn || '') && longRow() >= 0 && stackFits(longRow())); $('notes').hidden = !(r.risk || r.care); $('fitfonts').hidden = !(/pick another font/.test(r.warn || '') && !r.fit); if (fitOnly && !/bigger than/.test(r.warn || '')) { fitOnly = null; filterFonts(); } rowThreads();
+    $('fit').hidden = !r.fit; $('fit').disabled = false; $('stack').hidden = !(/bigger than/.test(r.warn || '') && longRow() >= 0 && stackFits(longRow())); $('notes').hidden = !(r.risk || r.care); $('fitfonts').hidden = !(/pick another font/.test(r.warn || '') && !r.fit); offerHoop(r.warn); if (fitOnly && !/bigger than/.test(r.warn || '')) { fitOnly = null; filterFonts(); } rowThreads();
     $('make').disabled = false;
     if (r.warn && !drag.on && asked_fit !== r.id) { const id = r.id; clearTimeout(fitLater); fitLater = setTimeout(() => { if (wanted === id && !drag.on) send({cmd: 'design', id: wanted = asked_fit = ++seq, design: design()}); }, 600); }
     if (drag.again && drag.on) { drag.again = false; liveChange(); }
