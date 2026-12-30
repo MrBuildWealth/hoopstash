@@ -445,7 +445,7 @@ function filterFonts() {
     any += here;
   }
   let none = $('nofont'); if (!none) { none = el('div'); none.id = 'nofont'; $('main').prepend(none); }
-  none.textContent = any ? '' : words.length ? 'No font by that name can write these words.' : 'No one font has all of these characters. Put them in separate boxes with + Add words.';
+  none.textContent = any ? '' : !$('main').querySelector('.card') ? 'Every font is hidden. Bring one back below.' : words.length ? 'No font by that name can write these words.' : 'No one font has all of these characters. Put them in separate boxes with + Add words.';
   if (!any && words.length) { const go = el('button', 'act plain small', 'Look in Designs'); go.style.marginTop = '8px'; go.onclick = () => { const q = $('q').value; setTab('designs'); $('find').value = q; $('pack').value = ''; shown = 0; ask(false); }; none.append(el('br'), go); }
 }
 function setTab(t) {
