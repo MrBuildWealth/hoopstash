@@ -49,19 +49,23 @@ def encode(dx, dy, kind):
     elif kind == 'stop': b[2] |= 0xC0
     return bytes(b)
 
+# what each of the three bytes of a stitch moves, looked up instead of worked out: a big design has tens of thousands
+_B0 = [decode(b, 0, 0) for b in range(256)]; _B1 = [decode(0, b, 0) for b in range(256)]; _B2 = [decode(0, 0, b) for b in range(256)]
+
 def read(p):
-    d = open(p, 'rb').read()[512:]; x = y = 0; blocks = [[]]
-    for i in range(0, len(d) - 2, 3):
-        b0, b1, b2 = d[i:i+3]
+    d = open(p, 'rb').read()[512:]; x = y = 0; cur = []; blocks = [cur]
+    b0s, b1s, b2s = _B0, _B1, _B2
+    for b0, b1, b2 in zip(d[::3], d[1::3], d[2::3]):
         if b2 == 0xF3: break
-        dx, dy = decode(b0, b1, b2); x += dx; y += dy
-        if b2 & 0xC3 == 0xC3: blocks.append([])
-        else: blocks[-1].append((x, y, 'jump' if b2 & 0x80 else 'st'))
+        ax, ay = b0s[b0]; bx, by = b1s[b1]; cx, cy = b2s[b2]; x += ax + bx + cx; y += ay + by + cy
+        if b2 & 0xC3 == 0xC3: cur = []; blocks.append(cur)
+        else: cur.append((x, y, 'jump' if b2 & 0x80 else 'st'))
     return [b for b in blocks if any(k == 'st' for *_, k in b)]
 
 def box(blocks):
-    pts = [(x, y) for b in blocks for x, y, k in b if k == 'st']
-    xs, ys = zip(*pts)
+    xs = [x for b in blocks for x, y, k in b if k == 'st']
+    if not xs: raise ValueError('There are no stitches.')
+    ys = [y for b in blocks for x, y, k in b if k == 'st']
     return min(xs), min(ys), max(xs), max(ys)
 
 def write(path, blocks, label):
@@ -245,7 +249,7 @@ def merge(letters):
     return blocks, grouped
 
 # ---- sewing order: every outline first, then every tack-down, then the covering stitches, so fabric is laid once
-_plans = {}
+_plans = {}; _planned = [0]   # the answers kept, and how many stitches they are kept by
 
 def _covers(b):
     """Does this colour step cover fabric (satin or fill), or is it only a line (placement, tack-down)?"""
@@ -312,7 +316,8 @@ def plan(letter, like=()):
             done.append((layer, mine))
             for n, j in enumerate(lines): out[j] = (layer, 0 if n == 0 else 1, max(0, n - 1))
             for n, j in enumerate(covers): out[j] = (layer, 2, n)
-    _plans[key] = out
+    if _planned[0] > 2_000_000: _plans.clear(); _planned[0] = 0   # a design dragged round its knob is new every time
+    _planned[0] += sum(map(len, letter)); _plans[key] = out
     return out
 
 KINDS = ('place', 'tack', 'cover', 'finish')

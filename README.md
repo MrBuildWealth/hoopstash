@@ -45,7 +45,7 @@ my fonts or designs anywhere. Then ask me what I would like changed.
 1. **Pick your folder.** The first screen asks where your fonts and designs are. Downloads is a fine answer.
 2. **Fonts.** A zip with letters in it shows up as *Add it as a font*. You can also press **+ Font** and pick a zip or a folder of letters. Letters must be DST files.
 3. **Designs.** Every DST design in your folders is on the **Designs** tab. A design made of separate pieces can be broken apart, and a matching pair stays even.
-4. **Type and arrange.** Type the name in the middle. Click a word or a letter to move, turn or flip it. **Letter size** starts on Auto, which fits your hoop.
+4. **Type and arrange.** Type the name in the middle. Click a word or a letter to move, turn or flip it. **Letter size** starts on Auto, which fits your hoop. If a word is still too long, **Show fonts that fit** lists the ones small enough for it.
 5. **Colours and sew order.** The two tabs on the right. Thread colours are for the picture and the printed page; a DST file carries no colour.
 6. **Save the file.** It goes to `Documents/Hoopstash`, ready for your machine, and a sheet shows each stop. **My designs** opens it again. The arrow beside Save has **Print** and **Many names**.
 7. **Hoop.** Press **Hoop** at the top and pick yours.

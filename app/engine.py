@@ -91,11 +91,25 @@ def shades(colours, i):
 
 _cloth = {}
 
+_sews = {}
+
+def applique(add):
+    """How a design's steps sew if it is appliqued, else None. Moving a design does not change the answer, so it is
+    worked out once, on the design brought back to where it starts."""
+    first = next((p for b in add for p in b), (0, 0)); ox, oy = first[0], first[1]
+    home = [[(x - ox, y - oy, k) for x, y, k in b] for b in add]
+    key = cutout.mark(home)
+    if key not in _sews:
+        how = m.plan(home)
+        if len(_sews) > 300: _sews.clear()
+        _sews[key] = how if how and cutfile.pieces(home, len(home)) else None
+    return _sews[key]
+
 def fabric_of(cloth):
     """The fabric shapes under each letter and design, for the picture."""
     out = {}
     for c in cloth:
-        key = (c['steps'], tuple(tuple(b) for b in c['letter']), tuple(ch.box for ch in c['channels']))
+        key = (c['steps'], tuple(tuple(b) for b in c['letter']), tuple(ch.key for ch in c['channels']))
         if key not in _cloth:
             if len(_cloth) > 400: _cloth.clear()
             _cloth[key] = cutfile.pieces(c['letter'], c['steps'], c['channels'])
@@ -119,20 +133,33 @@ def risks(d, blocks, chosen):
     if len(blocks) > 12: said.append('%d colour stops: matching thread colours would save time.' % len(blocks))
     short = tiny = 0
     for b in blocks:
-        for a, c in zip(b, b[1:]):
-            if c[2] == 'st':
-                short += 1; tiny += abs(a[0] - c[0]) < 5 and abs(a[1] - c[1]) < 5
+        short += sum([p[2] == 'st' for p in b[1:]])
+        tiny += sum([-5 < ax - x < 5 and -5 < ay - y < 5 for (ax, ay, _), (x, y, k) in zip(b, b[1:]) if k == 'st'])
     if short > 500 and tiny > 0.12 * short: said.append('Many very tiny stitches: thread may bunch or break. Try a bigger size.')
     return ' '.join(said[:3])
 
 def fits(w, h, a, b):
     return (w <= a and h <= b) or (w <= b and h <= a)
 
+_read = {}
+
+def stitches(path):
+    """A design file's stitches, kept while the file stays as it is. Each caller gets lists of its own."""
+    st = os.stat(path); stamp = (st.st_mtime_ns, st.st_ctime_ns, st.st_size, st.st_ino)
+    got = _read.pop(path, None)
+    if not got or got[0] != stamp:
+        got = (stamp, m.read(path))
+    _read[path] = got
+    held = sum(len(b) for _, blocks in _read.values() for b in blocks)
+    while held > 1_500_000 and len(_read) > 1:   # the ones used longest ago go first
+        held -= sum(map(len, _read.pop(next(iter(_read)))[1]))
+    return [list(b) for b in got[1]]
+
 def piece(path):
     """One shelf design as stitched blocks. Only a file the shelf lists can be opened."""
-    if not ours(path) and path not in {e['path'] for e in shelf.index()}:
+    if not ours(path) and not any(e['path'] == path for e in shelf.index()):
         raise ValueError('That design is not on the shelf any more.')
-    blocks = m.read(path)
+    blocks = stitches(path)
     if not blocks:
         raise ValueError('%s has no stitches in it.' % os.path.basename(path))
     return blocks
@@ -342,7 +369,7 @@ def order_said(what, marks, extras):
         said = [''.join(v) for v in rows.values()] + designs
         label, hint = SAY[w['kind']]
         out.append({'key': w['key'], 'kind': w['kind'], 'label': label, 'hint': hint, 'who': ', '.join(x for x in said if x), 'rows': sorted(rows),
-                    'ids': sorted({who[1] for who in w['who'] if who[0] == 'e'})})
+                    'ids': sorted({who[1] for who in w['who'] if who[0] == 'e'}), 'n': w.get('n')})
     return out
 
 def autosize(q):
@@ -435,8 +462,7 @@ def _layout(q):
                 if part is None: add = [b for b in add if b]
                 trimmed.append((r, e.get('name') or 'Design'))
         # an appliqued design's outline and tack-down join the words' own, so all the fabric is laid at once
-        fabric = None if part is not None else cutfile.pieces(add, len(add))
-        how = m.plan(add) if fabric else None
+        how = applique(add) if part is None else None
         # only while it lies clear of the words and the other designs: what overlaps sews whole, on top
         hits = lambda o: not (real[0] > o[2] or real[2] < o[0] or real[1] > o[3] or real[3] < o[1])
         apart = not any(hits(o['box']) for o in marks) and not any(hits(o['box']) for o in dmarks)
@@ -454,7 +480,7 @@ def _layout(q):
             if at is None:
                 at = len(blocks); blocks.append(b)
                 key = ('0:%d:%d:%d:' % step if apart and step[1] < 2 else 'd%s:%d:%d:%d' % ((uid,) + step)) if step else 'd%s:s%d' % (uid if one is None else one, n)
-                what.append({'key': key, 'kind': kind, 'font': name, 'who': [('e', i)]})
+                what.append({'key': key, 'kind': kind, 'font': name, 'who': [('e', i)], 'n': n})
             else:
                 if b[0][2] == 'st': b = [(b[0][0], b[0][1], 'jump')] + b
                 blocks[at] = blocks[at] + b; what[at]['who'] = what[at]['who'] + [('e', i)]
@@ -503,18 +529,18 @@ def _layout(q):
         warn = 'Bigger than an 8 x 12 hoop. %s' % too_big(d, HOOPS[-1])
     said = order_said(what, marks, extras)
     picked = d.get('colorsBy') or {}
-    given = d.get('colors') or []; turn = {}
+    given = d.get('colors') or []
     def chosen_thread(o):
         ids = [(d['rows'][i] or {}).get('uid') for i in o['rows']] + [(extras[i] or {}).get('uid') for i in o['ids']]
         return next((picked[t] for t in ('%s|%s' % (o['kind'], u) for u in ids if u) if picked.get(t)), None) or picked.get(o['key'])
     for i, o in enumerate(said):
         if o['rows']: own = '#1d2a4d'
         else:
-            mine = (o['who'], tuple(o['ids'])); k = turn.get(mine, 0); turn[mine] = k + 1; own = ('#d4a237', '#1d2a4d', '#c0272d', '#1f4fbf', '#141416', '#b9bec6')[k % 6]
+            own = ('#d4a237', '#1d2a4d', '#c0272d', '#1f4fbf', '#141416', '#b9bec6')[(o['n'] or 0) % 6]   # by the design's own step, so a matching one never changes its thread
         o['colour'] = chosen_thread(o) or (given[i] if i < len(given) else None) or own
     for i, o in enumerate(said):
         if o['kind'] in ('place', 'tack') and not chosen_thread(o) and not (i < len(given) and given[i]):
-            cover = next((x for x in said[i + 1:] if x['kind'] not in ('place', 'tack') and x['who'] == o['who']), None)
+            cover = next((x for x in said[i + 1:] if x['kind'] not in ('place', 'tack') and (x['who'] == o['who'] or set(x['ids']) & set(o['ids']))), None)   # a pair's shared outline takes the satin's colour too
             if cover: o['colour'] = cover['colour']
     if len(said) == len(blocks):
         d['colors'] = [o['colour'] for o in said]
@@ -877,9 +903,22 @@ def arrived(path):
     w, h = shelf.inches(path)
     return {'design': {'path': path, 'name': name, 'sizes': [{'label': '%.1f x %.1f in' % (w, h), 'path': path}]}}
 
+def roomy(q):
+    """The fonts whose smallest size fits these words in the hoop, so a long name is never a dead end."""
+    hoop = hoop_of(q['design']); out = []
+    for family in q['families']:
+        try:
+            letters = m.lay(q['text'], font_for(family, sizes(family)[0]))
+            x0, y0, x1, y1 = m.box([b for letter in letters for b in letter])
+        except Exception:   # it can not write these words, so it is not offered
+            continue
+        if (x1 - x0) / 254 <= hoop[1] + 0.005 and (y1 - y0) / 254 <= hoop[2] + 0.005: out.append(family)
+    return {'families': out}
+
 def handle(q):
     if q['cmd'] == 'shelf': warm(); return shelf.page(q, thumb)
     if q['cmd'] == 'fit': return fit(q)
+    if q['cmd'] == 'roomy': warm(); return roomy(q)
     if q['cmd'] == 'mine': warm(); return mine()
     if q['cmd'] == 'recent': return recent(q.get('out'))
     if q['cmd'] == 'ideas': return ideas(q)
@@ -892,6 +931,9 @@ def handle(q):
     if q['cmd'] == 'add':
         reply = add(q['path'], q['picks']); reply.update(mine()); return reply
     if q['cmd'] in ('design', 'save'):
+        have = (q.get('design') or {}).get('extras') or []
+        gone = [i for i, e in enumerate(have) if not os.path.exists(e.get('path') or '')]
+        if gone: return {'gone': gone}   # the window takes them off the board and asks again
         blocks, reply = layout(q)
         cloth = reply.pop('cloth'); parts = reply.pop('parts')
         if q['cmd'] == 'design':

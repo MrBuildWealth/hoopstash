@@ -3,7 +3,8 @@ applique letter its own placement line, tack down and satin border, the way the 
 
 Stitches are in tenths of a millimetre. The sums are done on a picture 0.2 mm a dot, each row of dots kept as one whole
 number, which is quick without any extra software."""
-import math, statistics
+import math, statistics, marshal, hashlib
+from operator import or_
 
 DOT = 2          # units (0.1 mm) in one dot
 GAP = 20         # clear fabric left round the word: 2 mm
@@ -12,6 +13,10 @@ SPACING = 3.8    # satin, along the edge
 
 def _span(a, b):
     return ((1 << (b - a + 1)) - 1) << a if b >= a else 0
+
+def mark(data):
+    """A short fingerprint of stitches (lists and tuples of numbers), the same for the same stitches."""
+    return hashlib.sha1(marshal.dumps(data, 2)).digest()
 
 class Grid:
     def __init__(self, x0, y0, x1, y1, pad):
@@ -23,14 +28,26 @@ class Grid:
         return [0] * self.h
 
     def has(self, m, x, y):
-        i = int((x - self.x0) / DOT + 0.5); j = int((y - self.y0) / DOT + 0.5)
-        return 0 <= j < self.h and 0 <= i < self.w and bool(m[j] >> i & 1)
+        j = int((y - self.y0) / DOT + 0.5)
+        if not 0 <= j < self.h: return False
+        i = int((x - self.x0) / DOT + 0.5)
+        return 0 <= i < self.w and m[j] >> i & 1 == 1
 
     def line(self, m, a, b):
-        n = max(1, int(max(abs(b[0] - a[0]), abs(b[1] - a[1])) / DOT) + 1)
+        ax, ay = a[0], a[1]; bx, by = b[0], b[1]; dx = bx - ax; dy = by - ay
+        x0 = self.x0; y0 = self.y0; w = self.w; h = self.h
+        n = int(max(abs(dx), abs(dy)) / DOT) + 1
+        i = int((ax - x0) / DOT + 0.5); j = int((ay - y0) / DOT + 0.5); e = int((bx - x0) / DOT + 0.5); f = int((by - y0) / DOT + 0.5)
+        if 0 <= i < w and 0 <= e < w and 0 <= j < h and 0 <= f < h:   # both ends on the picture, so every dot between them is
+            if not dy:   # straight across: the dots are one unbroken run
+                m[j] |= ((2 << abs(e - i)) - 1) << min(i, e)
+                return
+            for t in range(n + 1):
+                m[int((ay + dy * t / n - y0) / DOT + 0.5)] |= 1 << int((ax + dx * t / n - x0) / DOT + 0.5)
+            return
         for t in range(n + 1):
-            i = int((a[0] + (b[0] - a[0]) * t / n - self.x0) / DOT + 0.5); j = int((a[1] + (b[1] - a[1]) * t / n - self.y0) / DOT + 0.5)
-            if 0 <= j < self.h and 0 <= i < self.w: m[j] |= 1 << i
+            i = int((ax + dx * t / n - x0) / DOT + 0.5); j = int((ay + dy * t / n - y0) / DOT + 0.5)
+            if 0 <= j < h and 0 <= i < w: m[j] |= 1 << i
 
     def draw(self, blocks):
         m = self.empty()
@@ -43,20 +60,22 @@ class Grid:
 
     def grow(self, m, units):
         """Every dot within this distance of a set dot."""
-        r = units / DOT; out = self.empty(); wide = {}
-        for dy in range(-int(r), int(r) + 1):
-            k = int(math.sqrt(r * r - dy * dy))
-            if k not in wide:
-                rows = []
-                for row in m:
-                    done = 0; v = row
-                    while done < k:
-                        s = min(done + 1, k - done); v |= (v << s) | (v >> s); done += s
-                    rows.append(v & self.all)
-                wide[k] = rows
-            src = wide[k]
-            for j in range(max(0, -dy), min(self.h, self.h - dy)):
-                out[j] |= src[j + dy]
+        r = units / DOT; h = self.h; full = self.all
+        reach = [int(math.sqrt(r * r - dy * dy)) for dy in range(int(r) + 1)]   # how far sideways, this many rows away
+        wide = {}; rows = [v & full for v in m]; have = 0
+        for k in sorted(set(reach)):   # each width is made from the one before it
+            more = k - have
+            if more:
+                done = 0
+                while done < more:
+                    s = min(done + 1, more - done); rows = [v | (v << s) | (v >> s) if v else 0 for v in rows]; done += s
+                rows = [v & full for v in rows]; have = k
+            wide[k] = rows
+        out = list(wide[reach[0]])
+        for dy in range(1, min(len(reach), h)):
+            src = wide[reach[dy]]
+            out[:h - dy] = map(or_, out[:h - dy], src[dy:])
+            out[dy:] = map(or_, out[dy:], src[:h - dy])
         return out
 
     def _run(self, seed, free):
@@ -228,7 +247,8 @@ class Channel:
         self.gap = gap
         self.grid = Grid(*self.box, pad=gap + BRIDGE + 140)
         self.clear = self.grid.filled(self.grid.closed(self.grid.grow(self.grid.draw(blocks), gap), BRIDGE))
-        self.edges = {}; self.grown = {}; self.done = {}
+        self.edges = {}; self.grown = {}; self.done = {}; self.fabrics = {}
+        self.key = mark((gap, blocks))
 
     def away(self, off):
         """The channel, pushed out by this much (the inner layer of a double applique sits back behind the outer one)."""
@@ -260,13 +280,31 @@ class Channel:
         return out
 
     def fabric(self, placement, off):
-        """What one placement line encloses, and the slivers of it the channel would leave behind."""
+        """What one placement line encloses, and the slivers of it the channel would leave behind. Asked for again and
+        again (the cut, the picture, the cut file), so worked out once; nobody changes what comes back."""
+        key = (off, mark(placement))
+        if key not in self.fabrics:
+            if len(self.fabrics) > 200: self.fabrics.clear()
+            self.fabrics[key] = self._fabric(placement, off)
+        return self.fabrics[key]
+
+    def under(self, shape, off):
+        """The channel as it lies on another picture: gone() for every dot of it, a whole row at a time."""
+        g = self.grid; clear = self.away(off)
+        cols = [int((shape.x0 + i * DOT - g.x0) / DOT + 0.5) for i in (0, shape.w - 1)]
+        rows = [int((shape.y0 + j * DOT - g.y0) / DOT + 0.5) for j in range(shape.h)]
+        if cols[1] - cols[0] != shape.w - 1:   # half off the edge of the channel's picture: ask dot by dot
+            return [sum(1 << i for i in range(shape.w) if self.gone(shape.x0 + i * DOT, shape.y0 + j * DOT, off)) for j in range(shape.h)]
+        at = cols[0]
+        return [((clear[j] >> at if at >= 0 else clear[j] << -at) & shape.all) if 0 <= j < g.h else 0 for j in rows]
+
+    def _fabric(self, placement, off):
         xs, ys = zip(*[(x, y) for x, y, k in placement])
         shape = Grid(min(xs), min(ys), max(xs), max(ys), pad=40)
         fab = shape.inside(shape.draw([placement]))
         def erode(m, u):
             return [~v & shape.all for v in shape.grow([~v & shape.all for v in m], u)]
-        cut = [sum(1 << i for i in range(shape.w) if self.gone(shape.x0 + i * DOT, shape.y0 + j * DOT, off)) for j in range(shape.h)]
+        cut = self.under(shape, off)
         rest = [f & ~c for f, c in zip(fab, cut)]
         r = next((k for k in (25, 20, 15, 10) if any(erode(fab, k / 0.6))), 6)
         sound = shape.flood(erode(rest, r), rest)
@@ -299,16 +337,12 @@ class Channel:
     def borders(self, letter):
         """Each applique layer as (placement step, border step, is it a bean stitch). The placement is the run round the
         shape; a satin border has many times its stitches and follows the same line; a bean border is about as long."""
-        layers = []; satins = set()
-        for i in range(1, len(letter)):
-            runs = [j for j in range(i) if j not in satins and len(letter[i]) > 3 * len(letter[j]) and _edged(letter, j, i)]
-            if not runs: continue
-            j = runs[-1]
-            while j - 1 in runs: j -= 1   # the tack down follows the placement, so the earliest of the runs is the placement
-            layers.append((j, i, False)); satins.add(i)
-        last = len(letter) - 1
-        if not layers and len(letter[last]) < 3 * len(letter[0]) and _edged(letter, 0, last): layers = [(0, last, True)]
-        return layers
+        first = next((p for b in letter for p in b), (0, 0)); ox, oy = first[0], first[1]
+        key = mark([[(x - ox, y - oy, k) for x, y, k in b] for b in letter])   # moving a letter changes none of this
+        if key not in _borders:
+            if len(_borders) > 600: _borders.clear()
+            _borders[key] = _find_borders(letter)
+        return list(_borders[key])
 
     def cut(self, letter, steps):
         """One letter (a list of its sewing steps) with the channel taken out of it. A cut already made is not made again."""
@@ -353,6 +387,20 @@ class Channel:
                 off += min(90, max(width + 15, inset))
         return out
 
+_borders = {}
+
+def _find_borders(letter):
+    layers = []; satins = set()
+    for i in range(1, len(letter)):
+        runs = [j for j in range(i) if j not in satins and len(letter[i]) > 3 * len(letter[j]) and _edged(letter, j, i)]
+        if not runs: continue
+        j = runs[-1]
+        while j - 1 in runs: j -= 1   # the tack down follows the placement, so the earliest of the runs is the placement
+        layers.append((j, i, False)); satins.add(i)
+    last = len(letter) - 1
+    if not layers and len(letter[last]) < 3 * len(letter[0]) and _edged(letter, 0, last): layers = [(0, last, True)]
+    return layers
+
 def _edged(letter, first, satin):
     """True when this really is applique: a run round a shape, and a satin border that follows that same line. A filled
     design has neither, and only gets the space cleared."""
@@ -371,8 +419,17 @@ def _edged(letter, first, satin):
         if k == 'st': along += [(ax + (bx - ax) * t / 4, ay + (by - ay) * t / 4) for t in range(1, 5)]
     return bool(along) and sum(g.has(border, *p) for p in along) > 0.8 * len(along)
 
+_widths = {}
+
 def _width(placement, satin):
     """How wide the satin border really is: its longer stitches, or the whole band when a wide one is sewn in split stitches."""
+    key = mark((placement, satin))
+    if key not in _widths:
+        if len(_widths) > 600: _widths.clear()
+        _widths[key] = _measure_width(placement, satin)
+    return _widths[key]
+
+def _measure_width(placement, satin):
     lengths = sorted(math.dist(a[:2], b[:2]) for a, b in zip(satin, satin[1:]) if b[2] == 'st')
     across = lengths[int(len(lengths) * 0.9)] if lengths else 30
     if across >= 38:
