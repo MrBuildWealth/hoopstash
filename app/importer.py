@@ -10,13 +10,16 @@ NAMES = {'ampersand': '&', 'amp': '&', 'apostrophe': "'", 'apost': "'", 'comma':
          'quotes': '"', 'quote': '"', 'quoates': '"', 'slash': '/', 'forwardslash': '/', 'backslash': '\\', 'hashtag': '#', 'hatchtag': '#', 'hash': '#', 'pound': '#',
          'plus': '+', 'percent': '%', 'dollar': '$', 'at': '@', 'star': '*', 'asterisk': '*', 'equal': '=', 'equals': '=', 'colon': ':', 'semicolon': ';',
          'leftparenthesis': '(', 'rightparenthesis': ')', 'leftparen': '(', 'rightparen': ')', 'openparenthesis': '(', 'closeparenthesis': ')',
-         'underscore': '_', 'tilde': '~', 'caret': '^', 'pipe': '|', 'lessthan': '<', 'greaterthan': '>',
+         'underscore': '_', 'amperstand': '&', 'peiod': '.', 'quotationmark': '"', 'quatations': '"', 'quotation': '"',
+         'parenthesisleft': '(', 'parenthesisright': ')', 'tilde': '~', 'caret': '^', 'pipe': '|', 'lessthan': '<', 'greaterthan': '>',
+         'tail': '\ue200',   # the swoosh a baseball script sits on
          'zero': '0', 'one': '1', 'two': '2', 'three': '3', 'four': '4', 'five': '5', 'six': '6', 'seven': '7', 'eight': '8', 'nine': '9'}
 SIZE = re.compile(r'(?<![a-z\d])?(\d+\s*(?:[.ap]|-)\s*\d+|\.\d+|-\d+|\d+)\s*-?\s*(?:inches|inch|in(?![a-z])|")', re.I)
 # inside file names the number can follow letters directly: "SampleFont2.5inLower"
 FSIZE = re.compile(r'(\d+[.ap]\d+|\d+-\d+|\.\d+|-\d+|\d+)\s*(?:inches|inch|in|")', re.I)
-MM = re.compile(r'\d+(?:\.\d+)?\s*mm', re.I)
-GENERIC = re.compile(r'(?<![a-z])(dst|dsts|digits|punct|punctuation|numbers?|letters?|upper|lower|uppercase|lowercase|capitals?|caps|files?|formats?|abc|123|alt)(?![a-z])', re.I)
+MM = re.compile(r'\d+(?:\.\d+)?\s*(?:mm|cm)', re.I)
+SIZED = re.compile(r'(?<![a-z])sizes?[ _-]*(\d*\.?\d+)\s*$', re.I)   # a folder called "SIZES 2.5" means 2.5 inches
+GENERIC = re.compile(r'(?<![a-z])(dst|dsts|digits|punct|punctuation|numbers?|letters?|upper|lower|uppercase|lowercase|capitals?|caps|files?|formats?|sizes?|abc|123|alt)(?![a-z])', re.I)
 
 def inches(tok):
     t = re.sub(r'\s', '', tok).replace('a', '.').replace('p', '.').replace('-', '.')
@@ -84,7 +87,7 @@ def residual(part):
 
 def folder_size(parts):
     for part in reversed(parts):
-        t = FSIZE.search(MM.sub(' ', part))
+        t = SIZED.search(part) or FSIZE.search(MM.sub(' ', part))
         if t and inches(t.group(1)): return inches(t.group(1))
         if re.fullmatch(r'\s*\d+\.\d+\s*', part) and inches(part): return inches(part)
     return None
@@ -102,6 +105,13 @@ def shared(stems, end=False):
         out += ch
     out = out[::-1] if end else out
     return out if len(out) >= 3 else ''
+
+def unframed(stems):
+    """Names like "A_Gothic_2in_Shop": drop the words nearly every file carries, keep the letter."""
+    words = [[w for w in s.split('_') if w] for s in stems]
+    if len(words) < 5: return stems
+    n = collections.Counter(w for ws in words for w in set(ws))
+    return ['_'.join(w for w in ws if n[w] < 0.8 * len(words)) for ws in words]
 
 def character(tok, hint):
     """Which letter a trimmed file name stands for, or None."""
@@ -150,20 +160,25 @@ def scan(source):
             if stem and len(stem) > 1: bare = bare.strip(' _-') if len(bare.strip(' _-')) else bare
             trimmed.append((parts, bare, size or folder_size(parts), data))
         stems = [t[1] for t in trimmed]
-        pre = shared(stems); suf = shared(stems, True)
-        sizes = collections.defaultdict(dict); hit = 0
-        for parts, bare, size, data in trimmed:
-            tok = bare[len(pre):] if pre and bare.startswith(pre) else bare
-            if suf and tok.endswith(suf): tok = tok[:-len(suf)]
-            last = parts[-1].lower() if parts else ''
-            hint = 'lower' if re.search(r'(?<![a-z])(lower|lowercase|lc)(?![a-z])', last) else 'upper' if re.search(r'(?<![a-z])(upper|uppercase|caps?)(?![a-z])', last) else None
-            c = character(tok, hint)
-            if not c: continue
-            try: raw = data()
-            except Exception: continue   # one damaged letter does not lose the font
-            if not 512 < len(raw) < MAX_FILE: continue
-            hit += 1
-            sizes[size].setdefault(c, raw)
+        for framed in (False, True):
+            if framed: toks = unframed(stems)
+            else:
+                pre = shared(stems); suf = shared(stems, True); toks = []
+                for bare in stems:
+                    tok = bare[len(pre):] if pre and bare.startswith(pre) else bare
+                    toks.append(tok[:-len(suf)] if suf and tok.endswith(suf) else tok)
+            sizes = collections.defaultdict(dict); hit = 0
+            for (parts, _, size, data), tok in zip(trimmed, toks):
+                last = parts[-1].lower() if parts else ''
+                hint = 'lower' if re.search(r'(?<![a-z])(lower|lowercase|lc)(?![a-z])', last) else 'upper' if re.search(r'(?<![a-z])(upper|uppercase|caps?)(?![a-z])', last) else None
+                c = character(tok, hint)
+                if not c: continue
+                try: raw = data()
+                except Exception: continue   # one damaged letter does not lose the font
+                if not 512 < len(raw) < MAX_FILE: continue
+                hit += 1
+                sizes[size].setdefault(c, raw)
+            if hit >= 0.5 * len(items): break
         chars = set().union(*sizes.values()) if sizes else set()
         if len(chars) >= 5 and hit >= 0.5 * len(items):
             title = key[-1] if key else ''

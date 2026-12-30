@@ -55,7 +55,7 @@ def pdf(path, pages, logo=None):
     out += ('trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n' % (len(objs) + 1, x)).encode()
     open(path, 'wb').write(bytes(out))
 
-def sheet(path, title, lines, blocks, colours, brand='', logo_jpg=None):
+def sheet(path, title, lines, blocks, colours, names=(), steps=(), brand='', logo_jpg=None):
     xs = [x for b in blocks for x, y, k in b if k == 'st']; ys = [y for b in blocks for x, y, k in b if k == 'st']
     x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys); cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
     w, h = (x1 - x0) * PT, (y1 - y0) * PT
@@ -64,9 +64,12 @@ def sheet(path, title, lines, blocks, colours, brand='', logo_jpg=None):
     one = _text(36, 750, 20, title) + ''.join(_text(36, 726 - 16 * i, 12, s) for i, s in enumerate(lines))
     one += _stitches(blocks, colours, k, 306 - cx * k, 500 - cy * k)
     one += _text(36, 320, 14, 'Thread order')
-    for i, b in enumerate(blocks[:18]):
-        yy = 298 - 15 * i
-        one += '%s rg %.1f %.1f 22 9 re f\n' % (_rgb(colours[i % len(colours)]), 36, yy) + _text(66, yy + 1, 11, 'Step %d   %s stitches   thread: ________________' % (i + 1, format(sum(1 for *_, kd in b if kd == 'st'), ',')))
+    # every stop is listed, however many there are: the lines close up instead of running off the page
+    gap = min(15, 262.0 / max(1, len(blocks))); size = min(11, max(6, gap - 2))
+    for i, b in enumerate(blocks):
+        yy = 298 - gap * i
+        said = (steps[i] if i < len(steps) else '')[:46]
+        one += '%s rg %.1f %.1f 22 %.1f re f\n' % (_rgb(colours[i % len(colours)]), 36, yy, min(9, gap - 2)) + _text(66, yy + 1, size, '%d.  %s  -  %s  -  %s stitches' % (i + 1, (names[i] if i < len(names) and names[i] and not names[i].startswith('#') else '______________'), said, format(sum(1 for *_, kd in b if kd == 'st'), ',')))
     logo = None
     size = jpeg_size(logo_jpg) if logo_jpg else None
     if size:   # your logo, top right
@@ -83,7 +86,7 @@ def sheet(path, title, lines, blocks, colours, brand='', logo_jpg=None):
     for r in range(rows):
         for c in range(cols):
             mid_x = x0 * PT + (room_w * c + room_w / 2 if cols > 1 else w / 2); mid_y = y1 * PT - (room_h * r + room_h / 2 if rows > 1 else h / 2)
-            ox, oy = pw / 2 - mid_x, ph / 2 + 12 - mid_y
+            ox, oy = pw / 2 - mid_x, ph / 2 - mid_y   # the middle of the clipped area, so no top is cut off
             body = 'q 36 48 %g %g re W n\n' % (room_w, room_h)
             body += '0.6 G 0.4 w [4 4] 0 d %.2f 0 m %.2f %g l S 0 %.2f m %g %.2f l S [] 0 d\n' % (ox + cx * PT, ox + cx * PT, ph, oy + cy * PT, pw, oy + cy * PT)
             body += _stitches(blocks, colours, PT, ox, oy) + 'Q\n'

@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Answers the page: one JSON request per line in, one JSON reply per line out."""
-import os, sys, json, shutil, filecmp
+import os, sys, json, shutil, filecmp, re, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import makename as m
 import cutout
@@ -74,6 +74,16 @@ def svg(blocks, only=None, gap=2.5, hoop=None, parts=None, colours=None, fabric=
 
 HOOPS = [('4 x 4', 3.94, 3.94), ('5 x 7', 5.12, 7.09), ('6 x 10', 6.3, 10.24), ('8 x 12', 7.87, 11.81)]   # inches
 
+# thread colours by the names people buy them under (the picture only: a DST file carries no colour)
+THREADS = [('Gold', '#d4a237'), ('Light gold', '#e6c36a'), ('Old gold', '#a97d25'), ('Ivory', '#ece3cf'), ('White', '#fafafa'),
+           ('Silver', '#b9bec6'), ('Charcoal', '#4a4d55'), ('Black', '#141416'), ('Tan', '#c4a27a'), ('Brown', '#6b4326'),
+           ('Red', '#c0272d'), ('Maroon', '#741d2b'), ('Orange', '#e8751a'), ('Yellow', '#f2d02c'), ('Pink', '#e9719f'),
+           ('Light pink', '#f4bccd'), ('Purple', '#6b3fa0'), ('Lavender', '#b7a3d8'), ('Navy', '#1d2a4d'), ('Royal blue', '#1f4fbf'),
+           ('Light blue', '#8fb8de'), ('Teal', '#12847f'), ('Green', '#2a8a4a'), ('Forest green', '#1f4d36')]
+
+def thread_name(c):
+    return next((n for n, h in THREADS if h == (c or '').lower()), c)
+
 def shades(colours, i):
     """The thread colour picked for this step, or the usual one."""
     c = (colours or [])[i] if i < len(colours or []) else None
@@ -126,6 +136,91 @@ def piece(path):
     if not blocks:
         raise ValueError('%s has no stitches in it.' % os.path.basename(path))
     return blocks
+
+_split = {}
+
+def split_labels(path):
+    """Which separate piece every point of a design belongs to: (how many pieces, one list of piece numbers per block).
+    Pieces are stitching that does not touch. Cutting them apart moves no stitch."""
+    blocks = piece(path)
+    key = (path, sum(map(len, blocks)), os.path.getmtime(path))
+    if key in _split:
+        return _split[key]
+    runs = []   # (block, [point numbers]) : stitching between two jumps
+    for bi, b in enumerate(blocks):
+        cur = []
+        for i, (x, y, k) in enumerate(b):
+            if k == 'st': cur.append(i)
+            elif cur: runs.append((bi, cur)); cur = []
+        if cur: runs.append((bi, cur))
+    root = list(range(len(runs)))
+    def find(a):
+        while root[a] != a: root[a] = root[root[a]]; a = root[a]
+        return a
+    cells = {}
+    for n, (bi, ids) in enumerate(runs):
+        b = blocks[bi]; mine = set()
+        for i in ids:
+            x1, y1 = b[i][0], b[i][1]; x0, y0 = b[i - 1][:2] if i else (x1, y1)
+            steps = max(abs(x1 - x0), abs(y1 - y0)) // 10 + 1
+            for t in range(steps + 1):
+                mine.add(((x0 + (x1 - x0) * t // steps) // 12, (y0 + (y1 - y0) * t // steps) // 12))
+        for cx, cy in mine:
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    other = cells.get((cx + dx, cy + dy))
+                    if other is not None: root[find(other)] = find(n)
+        for c in mine: cells[c] = n
+    groups = {}
+    for n, (bi, ids) in enumerate(runs):
+        g = groups.setdefault(find(n), {'runs': [], 'n': 0, 'x': [], 'y': []})
+        g['runs'].append(n); g['n'] += len(ids)
+        g['x'] += [blocks[bi][i][0] for i in ids]; g['y'] += [blocks[bi][i][1] for i in ids]
+    for g in groups.values():
+        g['box'] = (min(g['x']), min(g['y']), max(g['x']), max(g['y']))
+    total = sum(g['n'] for g in groups.values()); mid = lambda g: ((g['box'][0] + g['box'][2]) / 2, (g['box'][1] + g['box'][3]) / 2)
+    big = sorted((g for g in groups.values() if g['n'] >= max(40, 0.05 * total)), key=lambda g: -g['n'])[:12]
+    if len(big) < 2:
+        out = (1, [[0] * len(b) for b in blocks])
+    else:
+        big.sort(key=mid)
+        of = {}
+        for g in groups.values():   # a stray dot goes with the piece nearest to it
+            k = next((j for j, o in enumerate(big) if o is g), None)
+            if k is None:
+                gx, gy = mid(g)
+                far = lambda o: max(o['box'][0] - gx, 0, gx - o['box'][2]) ** 2 + max(o['box'][1] - gy, 0, gy - o['box'][3]) ** 2
+                k = min(range(len(big)), key=lambda j: far(big[j]))
+            for n in g['runs']: of[n] = k
+        labels = [[None] * len(b) for b in blocks]
+        for n, (bi, ids) in enumerate(runs):
+            for i in ids: labels[bi][i] = of[n]
+        for lab in labels:   # a jump goes with the stitching it leads to
+            coming = 0
+            for i in range(len(lab) - 1, -1, -1):
+                if lab[i] is None: lab[i] = coming
+                else: coming = lab[i]
+        out = (len(big), labels)
+    if len(_split) > 60: _split.clear()
+    _split[key] = out
+    return out
+
+def one_piece(blocks, labels, k):
+    out = []
+    for b, lab in zip(blocks, labels):
+        mine, last = [], None
+        for i, (p, l) in enumerate(zip(b, lab)):
+            if l != k: continue
+            if i and p[2] == 'st' and last != i - 1:   # go to where this stitch really starts
+                mine.append((b[i - 1][0], b[i - 1][1], 'jump'))
+            mine.append(p); last = i
+        out.append(mine)
+    return out
+
+def mirrored(blocks, sx, sy, cx=0, cy=0):
+    """Mirrored about a point, left to right (sx -1) or upside down (sy -1)."""
+    if sx == 1 and sy == 1: return blocks
+    return [[(round(cx + (x - cx) * sx), round(cy + (y - cy) * sy), k) for x, y, k in b] for b in blocks]
 
 def place(ref, add, side, gap, off=(0, 0), spun=0, lift=0.0):
     """Where a design goes beside what is already there (ref: the box of everything before any nudge). Never over it and never resized
@@ -207,13 +302,101 @@ def hoop_of(d):
         return ('%g x %g mm' % (float(mm[0]), float(mm[1])), float(mm[0]) / 25.4, float(mm[1]) / 25.4)
     return next((x for x in HOOPS if x[0] == (d.get('hoop') or '')), None)
 
+def reorder(blocks, what, parts, wanted):
+    """Sew in the order the person asked for. A step they never placed stays right after the one it usually follows."""
+    keys = [w['key'] for w in what]
+    if not wanted or len(keys) != len(blocks): return blocks, what, parts
+    order = [keys.index(k) for k in dict.fromkeys(wanted) if k in keys]
+    for i in range(len(keys)):
+        if i not in order: order.insert(order.index(i - 1) + 1 if i and i - 1 in order else 0, i)
+    to = {old: new for new, old in enumerate(order)}
+    return ([blocks[i] for i in order], [what[i] for i in order],
+            [(who, sorted([(to[n], b) for n, b in steps], key=lambda x: x[0])) for who, steps in parts])
+
+SAY = {'place': ('Outline', 'shows where the fabric goes'), 'tack': ('Tack-down', 'holds the fabric down'),
+       'cover': ('Satin and fill', 'covers the edges'), 'finish': ('Finishing lines', 'sews on top'), 'stitch': ('Stitching', '')}
+PAGE = (('place', 'Outline, then lay the fabric'), ('tack', 'Tack-down'), ('cover', 'Satin and fill'), ('finish', 'Finishing lines'), ('stitch', 'Stitching'))
+
+def backwards(what, chosen):
+    """Has the chosen order put a covering step ahead of the outline or tack-down under it?"""
+    if not chosen: return ''
+    seen = {}
+    for w in what:
+        p = w['key'].split(':')
+        if len(p) < 4 or w['kind'] == 'stitch': continue
+        phase = int(p[2])
+        for who in dict.fromkeys(w['who']):
+            k = (who, p[1])
+            if phase < 2 and seen.get(k, 0) > phase: return 'Your sew order puts satin or tack-down ahead of the step it covers.'
+            seen[k] = max(seen.get(k, 0), phase)
+    return ''
+
+def order_said(what, marks, extras):
+    """The stops in plain words: what each step is, and which letters and designs it sews."""
+    letter = {(f['r'], f['i']): f['c'] for f in marks}; out = []
+    for w in what:
+        rows = {}; designs = []
+        for who in dict.fromkeys(w['who']):
+            if who[0] == 'e': designs.append(extras[who[1]].get('name') or 'Design')
+            else: rows.setdefault(who[0], []).append(letter.get(who, ''))
+        said = [''.join(v) for v in rows.values()] + designs
+        label, hint = SAY[w['kind']]
+        out.append({'key': w['key'], 'kind': w['kind'], 'label': label, 'hint': hint, 'who': ', '.join(x for x in said if x), 'rows': sorted(rows),
+                    'ids': sorted({who[1] for who in w['who'] if who[0] == 'e'})})
+    return out
+
+def autosize(q):
+    """Words marked auto take the size asked for, stepped down through the sizes the font has until the design fits the hoop."""
+    d = q['design']; rows = d.get('rows') or []
+    auto = [i for i, r in enumerate(rows) if r.get('auto') and r.get('text', '').strip()]
+    chosen = hoop_of(d)
+    if not auto or not chosen:
+        return _layout(q)
+    have = {i: sizes(rows[i]['family']) for i in auto}
+    def nearest(i):
+        want = m.size_key(rows[i].get('want') or rows[i].get('size') or '2')
+        return min(have[i], key=lambda s: abs(m.size_key(s) - want))
+    for i in auto: rows[i]['size'] = nearest(i)
+    over = lambda wh: max(wh[0] - chosen[1] - 0.005, 0) + max(wh[1] - chosen[2] - 0.005, 0)
+    got = _layout(q); first = over(got[1]['wh']); best = first; stuck = 0
+    for _ in range(40):
+        if not over(got[1]['wh']):
+            return got
+        wide = got[1]['wh'][0] > chosen[1] + 0.005
+        def room(i):
+            mine = [f for f in got[1]['marks'] if f['r'] == i]
+            return (max(f['x1'] for f in mine) - min(f['x0'] for f in mine) if wide else
+                    max(f['y1'] for f in mine) - min(f['y0'] for f in mine)) if mine else 0
+        down = [i for i in auto if have[i].index(rows[i]['size']) > 0]
+        if not down:
+            break
+        i = max(down, key=room)
+        # jump near the size that should fit instead of laying out every size on the way down (a little hopeful, so it never overshoots far)
+        w, h = got[1]['wh']; near = m.size_key(rows[i]['size']) * min(1, chosen[1] / w, chosen[2] / h) * 1.15
+        below = have[i][:have[i].index(rows[i]['size'])]
+        rows[i]['size'] = next((s for s in reversed(below) if m.size_key(s) <= near), below[0])
+        got = _layout(q)
+        now = over(got[1]['wh'])
+        stuck = 0 if now < best - 0.05 else stuck + 1; best = min(best, now)
+        if stuck > len(auto):   # shrinking the words is not helping: it is a design that does not fit
+            break
+    if over(got[1]['wh']):   # shrinking did not make it fit, so the words stay as asked: never a tiny name in a file
+        for i in auto: rows[i]['size'] = nearest(i)
+        got = _layout(q)
+    return got
+
 def layout(q):
+    blocks, info = autosize(q) if any(r.get('auto') for r in q['design'].get('rows') or []) else _layout(q)
+    info['sizes'] = [r.get('size') for r in q['design'].get('rows') or []]
+    return blocks, info
+
+def _layout(q):
     d = q['design']
     worded = any(r.get('text', '').strip() for r in d['rows'])
     extras = d.get('extras') or []
-    marks = []; ref = []; dmarks = []; borrowed = []; over = []; tops = []; trimmed = []; cloth = []; parts = []
+    marks = []; ref = []; dmarks = []; borrowed = []; over = []; tops = []; trimmed = []; cloth = []; parts = []; what = []
     if worded or not extras:
-        blocks, counts, short = m.design(d['rows'], d.get('align', 'center'), d.get('gap', 0.25), font, marks, ref, borrowed, over, tops, cloth, parts)
+        blocks, counts, short = m.design(d['rows'], d.get('align', 'center'), d.get('gap', 0.25), font, marks, ref, borrowed, over, tops, cloth, parts, what)
     else:
         blocks, counts, short = [], [], []
     box = tuple(ref) if ref else None
@@ -222,29 +405,69 @@ def layout(q):
     base = bool(tops) and all(r.get('over') for r in said)
     channels = [(t['r'], cutout.channel([l for _, l in t['letters']], t['gap'])) for t in tops
                 if t['cut'] and any(k == 'st' for _, l in t['letters'] for b in l for _, _, k in b)] if extras else []
+    group_box = {}
     for i, e in enumerate(extras):
         blocks_before = blocks
         pc = piece(e['path'])
-        if e.get('flip'): pc = [[(-x, y, k) for x, y, k in b] for b in pc]   # mirrored, for a matching pair
+        part = e.get('part'); g = e.get('group') or {}
+        flips = g if part is not None else e
+        pc = mirrored(pc, -1 if flips.get('flip') else 1, -1 if flips.get('flipv') else 1)   # for a matching pair
         under = base and i == 0
-        add, held, real = place(box, pc, 'under the words' if under else e.get('side') or SIDES[i % 4], float(d.get('gap', 0.25)),
-                                (int(float(e.get('dx', 0)) * 254), int(float(e.get('dy', 0)) * 254)),
-                                float(e.get('turn') or 0), 0.5 - m.ACROSS.get(said[0].get('at'), 0.5) if under else 0.0)
-        cloth.append({'group': e.get('name') or 'Design', 'who': ('e', i), 'letter': add, 'steps': len(add), 'channels': [c for _, c in channels], 'shift': (0, 0)})
+        side = (g.get('side') if part is not None else 'under the words' if under else e.get('side')) or SIDES[i % 4]
+        nudge = lambda o: (round(float(o.get('dx', 0)) * 254), round(float(o.get('dy', 0)) * 254))
+        lift = 0.5 - m.ACROSS.get(said[0].get('at'), 0.5) if side == 'under the words' and said else 0.0
+        ref_box = group_box.setdefault(g.get('id'), box) if part is not None else box   # every piece is placed where the whole was
+        add, held, real = place(ref_box, pc, side, float(d.get('gap', 0.25)), nudge(g if part is not None else e),
+                                float((g if part is not None else e).get('turn') or 0), lift)
+        if part is not None:   # one piece of a design broken apart: it starts exactly where it was, then moves on its own
+            add = one_piece(add, split_labels(e['path'])[1], part)
+            x0, y0, x1, y1 = m.box(add); cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+            add = mirrored(add, -1 if e.get('flip') else 1, -1 if e.get('flipv') else 1, cx, cy)
+            add = m.turn(add, float(e.get('turn') or 0), cx, cy)
+            ox, oy = nudge(e)
+            add = [[(x + ox, y + oy, k) for x, y, k in b] for b in add]
+            real = m.box(add)
+        whole = [b for b in add if b]
+        cloth.append({'group': e.get('name') or 'Design', 'who': ('e', i), 'letter': whole, 'steps': len(whole), 'channels': [c for _, c in channels], 'shift': (0, 0)})
         for r, channel in channels:
             was = add; add = channel.cut(add, len(add))
             if add != was:
-                add = [b for b in add if b]; trimmed.append((r, e.get('name') or 'Design'))
-        parts.append((('e', i), [(len(blocks_before) + n, b) for n, b in enumerate(add)]))
-        blocks = blocks_before + add
+                if part is None: add = [b for b in add if b]
+                trimmed.append((r, e.get('name') or 'Design'))
+        # an appliqued design's outline and tack-down join the words' own, so all the fabric is laid at once
+        fabric = None if part is not None else cutfile.pieces(add, len(add))
+        how = m.plan(add) if fabric else None
+        # only while it lies clear of the words and the other designs: what overlaps sews whole, on top
+        hits = lambda o: not (real[0] > o[2] or real[2] < o[0] or real[1] > o[3] or real[3] < o[1])
+        apart = not any(hits(o['box']) for o in marks) and not any(hits(o['box']) for o in dmarks)
+        name = e.get('name') or 'Design'; mine = []; blocks = list(blocks_before); uid = e.get('uid') or 'i%d' % i; own = {}
+        for n, b in enumerate(add):
+            if not any(p[2] == 'st' for p in b): continue
+            kind = m.KINDS[how[n][1]] if how else 'stitch'
+            step = how[n] if how else None
+            at = next((k for k, w in enumerate(what) if step and apart and step[1] < 2 and w['kind'] == kind
+                       and w['key'].split(':')[1] == str(step[0]) and w['key'].split(':')[3] == str(step[2])), own.get(step) if step else None)
+            one = g.get('id') if part is not None else 'p%s' % e['pair'] if e.get('pair') and not step else None
+            if one is not None:   # the pieces of one design, or a matching pair, share their thread: the machine does not stop between them
+                shared = 'd%s:s%d' % (one, n)
+                at = next((k for k, w in enumerate(what) if w['key'] == shared), None)
+            if at is None:
+                at = len(blocks); blocks.append(b)
+                key = ('0:%d:%d:%d:' % step if apart and step[1] < 2 else 'd%s:%d:%d:%d' % ((uid,) + step)) if step else 'd%s:s%d' % (uid if one is None else one, n)
+                what.append({'key': key, 'kind': kind, 'font': name, 'who': [('e', i)]})
+            else:
+                if b[0][2] == 'st': b = [(b[0][0], b[0][1], 'jump')] + b
+                blocks[at] = blocks[at] + b; what[at]['who'] = what[at]['who'] + [('e', i)]
+            if step: own[step] = at   # the halves of a split design sew their satin together
+            mine.append((at, b))
+        parts.append((('e', i), mine))
         box = held if box is None else (min(box[0], held[0]), min(box[1], held[1]), max(box[2], held[2]), max(box[3], held[3]))
-        dmarks.append({'e': i, 'name': e.get('name') or 'Design', 'box': real})
+        dmarks.append({'e': i, 'name': e.get('name') or 'Design', 'box': real, 'side': side,
+                       'parts': split_labels(e['path'])[0] if part is None else 1})
     for t in tops:   # words set on top sew after everything they cross
-        for f in dict.fromkeys(f for f, _ in t['letters']):
-            some = [(l, (t['r'], j)) for j, (fam, l) in enumerate(t['letters']) if fam == f]
-            b, grouped = m.merge([l for l, _ in some])
-            parts += m.layered(some, grouped, len(blocks))
-            blocks = blocks + b; counts.append((f, len(b), grouped))
+        b, more, owned, some = m.group([(f, l, (t['r'], j), t['plans'][j]) for j, (f, l) in enumerate(t['letters'])], len(blocks), 100 + t['r'])
+        parts += owned; what += more; blocks = blocks + b; counts += some
+    blocks, what, parts = reorder(blocks, what, parts, d.get('order'))
     # the whole design is centred on where everything sat before anything was dragged, so dragging never shifts the rest
     mx = (box[0] + box[2]) // 2 if box else 0; my = (box[1] + box[3]) // 2 if box else 0
     blocks = [[(x - mx, y - my, k) for x, y, k in b] for b in blocks]
@@ -278,17 +501,36 @@ def layout(q):
                                                                                           too_big(d, chosen))
     elif not chosen and not smallest:
         warn = 'Bigger than an 8 x 12 hoop. %s' % too_big(d, HOOPS[-1])
+    said = order_said(what, marks, extras)
+    picked = d.get('colorsBy') or {}
+    given = d.get('colors') or []; turn = {}
+    def chosen_thread(o):
+        ids = [(d['rows'][i] or {}).get('uid') for i in o['rows']] + [(extras[i] or {}).get('uid') for i in o['ids']]
+        return next((picked[t] for t in ('%s|%s' % (o['kind'], u) for u in ids if u) if picked.get(t)), None) or picked.get(o['key'])
+    for i, o in enumerate(said):
+        if o['rows']: own = '#1d2a4d'
+        else:
+            mine = (o['who'], tuple(o['ids'])); k = turn.get(mine, 0); turn[mine] = k + 1; own = ('#d4a237', '#1d2a4d', '#c0272d', '#1f4fbf', '#141416', '#b9bec6')[k % 6]
+        o['colour'] = chosen_thread(o) or (given[i] if i < len(given) else None) or own
+    for i, o in enumerate(said):
+        if o['kind'] in ('place', 'tack') and not chosen_thread(o) and not (i < len(given) and given[i]):
+            cover = next((x for x in said[i + 1:] if x['kind'] not in ('place', 'tack') and x['who'] == o['who']), None)
+            if cover: o['colour'] = cover['colour']
+    if len(said) == len(blocks):
+        d['colors'] = [o['colour'] for o in said]
     dims = '%s x %s mm  (%.1f x %.1f in)' % (mmsay(w), mmsay(h), w, h) + ('' if warn or not chosen else ', fits your hoop')
     stitches = sum(1 for b in blocks for *_, k in b if k == 'st')
     minutes = max(1, round(stitches / 650.0 + (n - 1) * 0.5))
     stats = '%s stitches, about %d minute%s on the machine' % (format(stitches, ','), minutes, '' if minutes == 1 else 's')
     return blocks, {'marks': [{'r': f['r'], 'i': f['i'], 'c': f['c'], 'moved': f['moved'], 'x0': f['box'][0], 'y0': -f['box'][3],
                                'x1': f['box'][2], 'y1': -f['box'][1]} for f in marks],
-                    'dmarks': [{'e': f['e'], 'name': f['name'], 'x0': f['box'][0], 'y0': -f['box'][3], 'x1': f['box'][2], 'y1': -f['box'][1]} for f in dmarks],
-                    'stats': stats, 'care': ' '.join(x for x in (loans(borrowed), on_top(d['rows'], over), trims(d['rows'], trimmed, over), crowded(marks, over), small(marks)) if x), 'borrowed': borrowed, 'hoopSize': [chosen[1], chosen[2]] if chosen else None,
-                    'missing': sorted({b['c'] for b in borrowed if not b['lender']}),
-                    'cloth': cloth, 'parts': parts, 'risk': risks(d, blocks, chosen),
+                    'dmarks': [{'e': f['e'], 'name': f['name'], 'side': f['side'], 'parts': f['parts'], 'x0': f['box'][0], 'y0': -f['box'][3], 'x1': f['box'][2], 'y1': -f['box'][1]} for f in dmarks],
+                    'stats': stats, 'care': ' '.join(x for x in (backwards(what, d.get('order')), loans(borrowed), on_top(d['rows'], over), trims(d['rows'], trimmed, over), crowded(marks, over), small(marks)) if x), 'borrowed': borrowed, 'hoopSize': [chosen[1], chosen[2]] if chosen else None,
+                    'missing': sorted({b['c'] for b in borrowed if not b['lender'] and not b.get('plain')}),
+                    'plain': sorted({'%s as %s' % (b['c'], b['plain']) for b in borrowed if b.get('plain')}),
+                    'cloth': cloth, 'parts': parts, 'order': said, 'threads': THREADS, 'risk': risks(d, blocks, chosen),
                     'dims': dims, 'steps': steps, 'warn': warn, 'count': n, 'w': round(w, 2), 'h': round(h, 2),
+                    'wh': [w, h],
                     'fit': bool(warn) and 'drag it back' not in warn and 'press Turn' not in warn and not q.get('probe') and fitted(d) is not None}
 
 def loans(borrowed):
@@ -298,7 +540,7 @@ def loans(borrowed):
         if b['lender']:
             said.append('%s has no %s, so that one is borrowed from %s. To pick its font yourself, give it its own box.' % (b['family'], b['c'], b['lender']))
         else:
-            said.append('None of your %sfonts has %s, so it is left out.' % ('3D puff ' if m.kinds().get(b['family'], ('', False))[1] else '', b['c']))
+            said.append('%s has no %s, so a plain %s is sewn.' % (b['family'], b['c'], b['plain']) if b.get('plain') else 'None of your %sfonts has %s, so it is left out.' % ('3D puff ' if m.kinds().get(b['family'], ('', False))[1] else '', b['c']))
     return ' '.join(dict.fromkeys(said))
 
 def small(marks):
@@ -346,15 +588,19 @@ def pieces(d):
     if any(r.get('text', '').strip() for r in d['rows']):
         out.append(('The words', None, span(m.design(d['rows'], d.get('align', 'center'), d.get('gap', 0.25), font)[0])))
     for i, e in enumerate(d.get('extras') or []):
-        out.append((e.get('name') or 'The design', i, span(m.turn(piece(e['path']), float(e.get('turn') or 0), 0, 0))))
+        pc = piece(e['path'])
+        if e.get('part') is not None:
+            pc = [b for b in one_piece(pc, split_labels(e['path'])[1], e['part']) if b]
+        out.append((e.get('name') or 'The design', i, span(m.turn(pc, float(e.get('turn') or 0), 0, 0))))
     return out
 
 def too_big(d, hoop):
     every = pieces(d)
     over = [(n, s) for n, _, s in every if not fits(s[0], s[1], hoop[1], hoop[2])]
     if over:
-        return ' '.join('%s: %.1f x %.1f in on its own.' % (n, s[0], s[1]) for n, s in over)
-    return 'Each piece fits on its own. Put a design above or below instead of beside, or use smaller sizes.'
+        return ' '.join('%s: %.1f x %.1f in on its own.' % (n, s[0], s[1]) for n, s in over) + (' Split a long name with + Add words, or pick another font.' if any(n == 'The words' for n, _ in over) else '')
+    beside = any(e.get('side') in ('left', 'right') for e in d.get('extras') or []) or any(r.get('beside') for r in d.get('rows') or [])
+    return 'Each piece fits on its own: %suse a smaller size, or press Fit the hoop.' % ('stack them instead of side by side, ' if beside else '')
 
 def smaller(d):
     """The same design with the biggest piece that can go down a size moved down one, or None."""
@@ -365,14 +611,15 @@ def smaller(d):
                 have = sizes(r['family']) if r.get('text', '').strip() else []
                 at = have.index(r['size']) if r.get('size') in have else 0
                 changed = changed or at > 0
-                rows.append(dict(r, size=have[at - 1]) if at > 0 else r)
+                rows.append(dict(r, size=have[at - 1], auto=False) if at > 0 else dict(r, auto=False))
             if changed:
                 return dict(d, rows=rows)
         else:
             e = d['extras'][i]; order = [s['path'] for s in e.get('sizes') or []]
             at = order.index(e['path']) if e['path'] in order else 0
             if at > 0:
-                extras = list(d['extras']); extras[i] = dict(e, path=order[at - 1])
+                extras = [dict(x, path=order[at - 1]) if e.get('pair') and x.get('pair') == e['pair'] else x for x in d['extras']]
+                extras[i] = dict(e, path=order[at - 1])
                 return dict(d, extras=extras)
     return None
 
@@ -412,7 +659,7 @@ def card(f, note=''):
     letters = sorted(c for c in fnt.h if c.isalpha())
     only = ('Numbers only' if not letters else 'Only ' + ' '.join(letters).upper() if len({c.lower() for c in letters}) < 20 else '')
     return {'family': f, 'only': only, 'sizes': sizes(f), 'sample': sample, 'svg': svg(blocks), 'steps': fnt.steps, 'words': words(fnt.steps),
-            'parts': [svg(one, only=i) for i in range(len(one))], 'note': note}
+            'parts': [svg(one, only=i) for i in range(len(one))], 'note': note, 'swoosh': m.SWOOSH in fnt.g}
 
 # ---- fonts the person adds
 def _state():
@@ -531,8 +778,9 @@ def ideas(q):
     if len(live) > 1:
         add('All on one line', rows_=[dict(r, beside=i != live[0], over=False) for i, r in enumerate(rows)])
         add('One under the other', rows_=[dict(r, beside=False, over=False) for r in rows])
-        add('Written over the top', rows_=[dict(r, beside=False, over=i == live[-1], at='middle') for i, r in enumerate(rows)])
-        add('Written across the bottom', rows_=[dict(r, beside=False, over=i == live[-1], at='bottom') for i, r in enumerate(rows)])
+        top = min(reversed(live), key=lambda i: len(rows[i]['text'].strip()))   # the short word is written over the long one
+        add('Written over the top', rows_=[dict(r, beside=False, over=i == top, at='middle') for i, r in enumerate(rows)])
+        add('Written across the bottom', rows_=[dict(r, beside=False, over=i == top, at='bottom') for i, r in enumerate(rows)])
     if worded:
         add('Arched', rows_=[dict(r, curve=45) if i == live[0] else r for i, r in enumerate(rows)])
         if len(live) > 1:
@@ -548,7 +796,9 @@ def ideas(q):
                     dv = less; blocks, reply = layout({'design': dv, 'probe': True}); note = 'smaller sizes'
         except Exception:
             continue
-        out.append({'label': label, 'svg': svg(blocks, gap=8, hoop=reply['hoopSize']), 'fits': not reply['warn'], 'note': note, 'turn': 'press Turn' in (reply['warn'] or ''),
+        picture = svg(blocks, gap=8, hoop=reply['hoopSize'])
+        if any(o['svg'] == picture for o in out): continue   # the same picture under another name
+        out.append({'label': label, 'svg': picture, 'fits': not reply['warn'], 'note': note, 'turn': 'press Turn' in (reply['warn'] or ''),
                     'say': reply['dims'].split('  ')[0], 'extras': dv.get('extras') or [], 'rows': dv['rows']})
     out.sort(key=lambda o: not o['fits'])
     return {'ideas': out}
@@ -565,12 +815,12 @@ def recent(out=None):
             except (OSError, ValueError):
                 pass
     found.sort(key=lambda x: -x['when'])
-    for x in found[:60]:
+    for x in found[:300]:
         try:
-            x['svg'] = svg(m.read(x['path'][:-10] + '.dst'), gap=14, colours=x.pop('colors', None), thin=True)
+            x['svg'] = svg(m.read(x['path'][:-10] + '.dst'), gap=14, colours=x.pop('colors', None))
         except Exception:
             x['svg'] = ''
-    return {'saved': found[:60]}
+    return {'saved': found[:300]}
 
 def mark(path, sewn, out=None):
     d = dict(opened(path, out)); whole = json.load(open(path, encoding='utf-8'))
@@ -589,8 +839,11 @@ def paper_for(q):
     path = os.path.join(folder, safe + ' - print.pdf'); n = 2
     while os.path.exists(path):   # an earlier page is never written over
         path = os.path.join(folder, '%s - print %d.pdf' % (safe, n)); n += 1
-    paper.sheet(path, text, [reply['dims'], reply['stats'], reply['steps']], blocks,
-                [shades(q['design'].get('colors'), i) for i in range(len(blocks))], q.get('brand', ''), q.get('logoJpg'))
+    order = reply['order']
+    used = [order[i]['colour'] if i < len(order) else shades(q['design'].get('colors'), i) for i in range(len(blocks))]
+    named = [thread_name(c) for c in used]
+    steps = [dict(PAGE).get(o['kind'], o['label']) + (': ' + o['who'] if o['who'] else '') for o in order]
+    paper.sheet(path, text, [reply['dims'], reply['stats'], reply['steps']], blocks, used, named, steps, q.get('brand', ''), q.get('logoJpg'))
     return {'path': path}
 
 def opened(path, out=None):
@@ -644,6 +897,8 @@ def handle(q):
         if q['cmd'] == 'design':
             reply['svg'] = svg(blocks, hoop=reply['hoopSize'], parts=parts, colours=q['design'].get('colors'),
                                fabric=fabric_of(cloth) if q['design'].get('fabric') else None)
+        elif q.get('only_good') and (reply['warn'] or reply['missing'] or reply['plain']):
+            return reply   # many names at once: a doubtful one is named, not saved, until asked for
         else:
             rows = [r for r in q['design']['rows'] if r.get('text', '').strip()]
             text = ' '.join(r['text'].strip() for r in rows)

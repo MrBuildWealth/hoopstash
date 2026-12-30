@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 """Hoopstash: build one DST from letter DSTs, keeping every step."""
-import os, sys, json, math, statistics, collections
+import os, sys, json, math, statistics, collections, unicodedata
 import cutout
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -171,6 +171,9 @@ def lay(text, font, script=False, swash=0, spacing=0, lend=None, info=None):
     missing = sorted({ch for ch in text if ch != ' ' and not font.find(ch)})
     loans = {ch: got for ch, got in ((ch, lend(ch)) for ch in missing) if got} if lend else {}
     lost = [ch for ch in missing if ch not in loans]
+    # an accented letter no font has is sewn plain (and said so), never dropped out of a name
+    plain = {ch: p for ch, p in ((ch, unicodedata.normalize('NFD', ch)[0]) for ch in lost) if p != ch and font.find(p)}
+    lost = [ch for ch in lost if ch not in plain]
     if lost and (not lend or all(ch in lost for ch in text if ch != ' ')):
         raise ValueError('This font has no letter for:  ' + '  '.join(lost) + '\nPick another font or leave it out.')
     gap = max(15, int(font.cap * 0.07))
@@ -185,11 +188,11 @@ def lay(text, font, script=False, swash=0, spacing=0, lend=None, info=None):
         if ch in lost:
             continue
         lender, f = loans.get(ch, (None, font))
-        c = f.find(ch)
+        c = f.find(plain.get(ch, ch))
         if pos in ends and not lender and chr(ends[pos] + ord(c)) in f.g: c = chr(ends[pos] + ord(c))
         bl = f.g[c]; x0, y0, x1, y1 = box(bl); up = int(f.lift(c))
         placed = [[(x - x0 + cursor, y - y0 + up, k) for x, y, k in b] for b in bl]
-        if info is not None: info.append((ch, lender, f if lender else None))
+        if info is not None: info.append((ch, lender, f if lender else plain.get(ch)))
         if lender:   # a borrowed character stands on its own, it never joins the handwriting
             before = None
         elif script:
@@ -211,6 +214,27 @@ def lay(text, font, script=False, swash=0, spacing=0, lend=None, info=None):
         letters.append(placed); cursor += x1 - x0 + gap + spacing
     return letters
 
+SWOOSH = '\ue200'   # the tail a baseball script sits on: one drawing per size, never stretched
+
+def swoosh(letters, font_for, family, size):
+    """The tail under a word: the widest one the font has that is no wider than the word (the word's own size if it fits), its
+    right end curling up past the last letter and its flat part just under the letters."""
+    wx0, _, wx1, _ = box([b for l in letters for b in l])
+    d = family_dir(family)
+    have = [s for s in os.listdir(d) if os.path.exists(os.path.join(d, s, '%04X.dst' % ord(SWOOSH)))]
+    wide = {}
+    for s in have:
+        x0, _, x1, _ = box(font_for(family, s).g[SWOOSH]); wide[s] = x1 - x0
+    fit = [s for s in have if wide[s] <= (wx1 - wx0) * 1.1 and size_key(s) <= size_key(size)]
+    pick = max(fit, key=size_key) if fit else min(have, key=size_key)
+    bl = font_for(family, pick).g[SWOOSH]; x0, y0, x1, y1 = box(bl); w, h = x1 - x0, y1 - y0
+    dx = int(wx1 + 0.08 * w) - x1
+    middle = [y for l in letters for b in l for x, y, k in b if k == 'st' and x1 + dx - 0.85 * w <= x <= x1 + dx - 0.15 * w]
+    top = min(middle or [0]) - 8                 # 0.8 mm of air under the lowest letter above its flat part
+    dy = int(top + 0.4 * h) - y1                 # the flat part starts about four tenths of the way down the drawing
+    placed = [[(x + dx, y + dy, k) for x, y, k in b] for b in bl]
+    return [[(b[0][0], b[0][1], 'jump')] + b for b in placed], pick
+
 def merge(letters):
     """All letters' step 1, then all step 2, ... so the machine stops as few times as possible."""
     if len({len(l) for l in letters}) == 1:
@@ -219,6 +243,181 @@ def merge(letters):
     else:
         blocks = [b for l in letters for b in l]; grouped = False
     return blocks, grouped
+
+# ---- sewing order: every outline first, then every tack-down, then the covering stitches, so fabric is laid once
+_plans = {}
+
+def _covers(b):
+    """Does this colour step cover fabric (satin or fill), or is it only a line (placement, tack-down)?"""
+    st = [(x, y) for x, y, k in b if k == 'st']
+    if len(st) < 3: return False
+    long = turns = pairs = 0
+    for i in range(1, len(b)):
+        if b[i][2] == 'st' and b[i-1][2] == 'st': long += math.hypot(b[i][0] - b[i-1][0], b[i][1] - b[i-1][1])
+    for p, q, r in zip(st, st[1:], st[2:]):
+        ax, ay, bx, by = q[0] - p[0], q[1] - p[1], r[0] - q[0], r[1] - q[1]
+        if (ax or ay) and (bx or by): pairs += 1; turns += ax * bx + ay * by < 0
+    xs, ys = zip(*st)
+    cover = long * 4 / max(1, (max(xs) - min(xs)) * (max(ys) - min(ys)))   # how much of its space 0.4 mm thread would fill
+    return cover >= 0.45 or (cover >= 0.25 and turns >= 0.5 * max(1, pairs))
+
+def _area(grid, blocks):
+    return grid.filled(grid.grow(grid.draw(blocks), 6))
+
+def _overlap(a, b):
+    """How much of the smaller of two pieces of a letter lies on the other (0 to 1)."""
+    pts = [(x, y) for bl in a + b for x, y, k in bl if k == 'st']
+    xs, ys = zip(*pts)
+    grid = cutout.Grid(min(xs), min(ys), max(xs), max(ys), pad=40)
+    A = _area(grid, a); B = _area(grid, b)
+    bits = lambda m: sum(bin(row).count('1') for row in m)
+    return bits([x & y for x, y in zip(A, B)]) / max(1, min(bits(A), bits(B)))
+
+def usual(font):
+    """What each colour step does in most of this font's letters, so one oddly drawn letter is not read differently."""
+    if not hasattr(font, '_usual'):
+        full = sorted((c for c, n in font.n.items() if n == font.steps and c in font.g), key=lambda c: (not c.isupper(), not c.isalnum(), c))
+        seen = collections.Counter(tuple(_covers(b) for b in font.g[c]) for c in full[:30])
+        font._usual = seen.most_common(1)[0][0] if seen else ()
+    return font._usual
+
+def plan(letter, like=()):
+    """For an applique letter, what each colour step is: [(layer, phase, n)] with phase 0 outline, 1 tack-down, 2 cover,
+    3 finishing. A layer is fabric lying on fabric (sewn after what is under it); pieces side by side share a layer, so a
+    split letter's halves are outlined together. None for a letter that is not appliqued: its steps sew as they come."""
+    if len(letter) < 2: return None
+    key = (like, tuple(tuple(b) for b in letter))
+    if key in _plans: return _plans[key]
+    kinds = None
+    if like:   # a split letter repeats the font's own pattern once for every piece
+        n = next(n for n in range(1, len(like) + 1) if len(like) % n == 0 and like[:n] * (len(like) // n) == like)
+        if len(letter) % n == 0: kinds = list(like[:n]) * (len(letter) // n)
+        elif len(letter) == len(like): kinds = list(like)
+    if kinds is None: kinds = [_covers(b) for b in letter]
+    pieces = []; i = 0
+    while i < len(letter):
+        lines = []; covers = []
+        while i < len(letter) and not kinds[i]: lines.append(i); i += 1
+        while i < len(letter) and kinds[i]: covers.append(i); i += 1
+        pieces.append((lines, covers))
+    out = None
+    if pieces[0][0] and any(c for _, c in pieces):
+        out = [None] * len(letter); done = []; layer = 0
+        for lines, covers in pieces:
+            if not covers:   # lines with nothing over them are decoration: they stay last
+                for n, j in enumerate(lines): out[j] = (layer, 3, n)
+                continue
+            mine = [letter[j] for j in lines + covers]
+            layer = max([l + 1 for l, other in done if _overlap(other, mine) > 0.25] or [0])
+            done.append((layer, mine))
+            for n, j in enumerate(lines): out[j] = (layer, 0 if n == 0 else 1, max(0, n - 1))
+            for n, j in enumerate(covers): out[j] = (layer, 2, n)
+    _plans[key] = out
+    return out
+
+KINDS = ('place', 'tack', 'cover', 'finish')
+
+# ---------------------------------------------------------------- solid letters: thread instead of fabric
+def can_solid(how):
+    """One piece of fabric, with a line under it to take the shape from."""
+    return bool(how) and {l for l, _, _ in how} == {0} and {0, 2} <= {p for _, p, _ in how}
+
+def _loops(block):
+    """The closed shapes of a placement line. A run often starts with a short way in, which is left off."""
+    out = []; cur = []
+    for x, y, k in block + [(0, 0, 'jump')]:
+        if k == 'st': cur.append((x, y))
+        else:
+            if len(cur) > 3: out.append(cur[1:] if math.dist(cur[1], cur[-1]) < math.dist(cur[0], cur[-1]) else cur)
+            cur = [(x, y)]
+    return out
+
+def _spans(loops, y):
+    xs = []
+    for l in loops:
+        for (ax, ay), (bx, by) in zip(l, l[1:] + l[:1]):
+            if (ay <= y) != (by <= y): xs.append(ax + (y - ay) * (bx - ax) / (by - ay))
+    xs.sort(); return list(zip(xs[::2], xs[1::2]))
+
+def _rows(out, loops, gap, turned, inset):
+    """Rows of stitching across the shape, joined end to end wherever the join stays inside it."""
+    flip = (lambda p: (p[1], p[0])) if turned else (lambda p: p)
+    loops = [[flip(p) for p in l] for l in loops]
+    y = min(p[1] for l in loops for p in l) + gap / 2; top = max(p[1] for l in loops for p in l); lines = []
+    while y < top:
+        lines.append([(a + inset, b - inset, y) for a, b in _spans(loops, y) if b - a - 2 * inset >= 4]); y += gap
+    over = lambda p, q: min(p[1], q[1]) - max(p[0], q[0]) > 0
+    near = lambda p, q: abs(p[0] - q[0]) < 25 and abs(p[1] - q[1]) < 25
+    chains = []; open_ = []
+    for line in lines:
+        nxt = []
+        for sp in line:
+            ks = [c for c in open_ if over(c[-1], sp)]
+            if len(ks) == 1 and near(ks[0][-1], sp) and sum(over(ks[0][-1], o) for o in line) == 1: ks[0].append(sp); nxt.append(ks[0])
+            else: c = [sp]; chains.append(c); nxt.append(c)
+        open_ = nxt
+    for c in chains:
+        pts = []
+        for n, (a, b, y) in enumerate(c):
+            off = (n % 3) * 10 + 5
+            xs = [a] + [x for x in (a + off + 30 * i for i in range(int((b - a) // 30) + 1)) if a + 6 < x < b - 6] + [b]
+            if n % 2: xs = xs[::-1]
+            if pts:
+                (px, py), steps = pts[-1], max(1, int(math.dist(pts[-1], (xs[0], y)) // 30) + 1)
+                pts += [(px + (xs[0] - px) * i / steps, py + (y - py) * i / steps) for i in range(1, steps)]
+            pts += [(x, y) for x in xs]
+        at = []
+        for x, y in (flip(p) for p in pts):   # where one row turns into the next is under the border: no tiny stitch there
+            if not at or math.dist(at[-1], (x, y)) >= 6: at.append((round(x), round(y)))
+        out.append((at[0][0], at[0][1], 'jump')); out.extend((x, y, 'st') for x, y in at)
+
+def solid(letter, how):
+    """The letter with its outline and tack-down swapped for stitching that fills it, sewn with its border in one stop."""
+    lines = [i for i, (_, phase, _) in enumerate(how) if phase < 2]
+    loops = _loops(letter[lines[0]])
+    if not loops: return letter, how
+    fill = []
+    _rows(fill, loops, 20, True, 5)   # underlay, across
+    _rows(fill, loops, 3.8, False, -1)
+    covers = [i for i, (_, phase, _) in enumerate(how) if phase >= 2]
+    blocks = [list(letter[i]) for i in covers]; blocks[0] = fill + blocks[0]
+    return blocks, [how[i] for i in covers]
+
+def group(items, start=0, level=0):
+    """items: [(font, letter, who, plan)]. Returns (blocks, what each block is, who owns which stitches, counts).
+    All appliqued letters, whatever their font: every outline, then every tack-down, then the covers font by font."""
+    slots = {}; loose = {}; fonts = []; owned = {}
+    for f, letter, who, how in items:
+        if f not in fonts: fonts.append(f)
+        if how is None: loose.setdefault(f, []).append((letter, who)); continue
+        for i, b in enumerate(letter):
+            layer, phase, n = how[i]
+            key = (layer, 0, phase, n, 0) if phase < 2 else (layer, 1, fonts.index(f), phase, n)
+            slots.setdefault(key, []).append((who, f, b))
+    blocks = []; what = []; counts = []
+    for key in sorted(slots):
+        here = slots[key]
+        if not any(b for _, _, b in here): continue
+        phase = key[2] if key[1] == 0 else key[3]
+        n = key[3] if key[1] == 0 else key[4]
+        for who, f, b in here:
+            owned.setdefault(who, []).append((start + len(blocks), b))
+        name = '' if phase < 2 else here[0][1]
+        what.append({'key': '%d:%d:%d:%d:%s' % (level, key[0], phase, n, name), 'kind': KINDS[phase], 'font': name,
+                     'who': list(dict.fromkeys(who for who, _, _ in here))})
+        blocks.append(sum((b for _, _, b in here), []))
+    for f, some in loose.items():
+        b, grouped = merge([l for l, _ in some])
+        for who, steps in layered(some, grouped, start + len(blocks)):
+            owned[who] = steps
+        each = [who for _, who in some]
+        if not grouped: each = [who for l, who in some for _ in l]
+        for i in range(len(b)):
+            what.append({'key': '%d:s:%d:%s' % (level, i, f), 'kind': 'stitch', 'font': f, 'who': list(dict.fromkeys(who for _, who in some)) if grouped else [each[i]]})
+        blocks += b; counts.append((f, len(b), grouped))
+    for f in fonts:
+        if f not in loose: counts.append((f, 0, True))
+    return blocks, what, [(who, owned[who]) for _, _, who, _ in items if who in owned], counts
 
 def centre(blocks):
     x0, y0, x1, y1 = box(blocks); mx = (x0 + x1) // 2; my = (y0 + y1) // 2
@@ -299,6 +498,11 @@ def nudge(letter, dx=0.0, dy=0.0, tilt=0.0):
     mx = dx * 254; my = dy * 254
     return [[(round(cx + (x - cx) * c - (y - cy) * s + mx), round(cy + (x - cx) * s + (y - cy) * c + my), k) for x, y, k in b] for b in letter]
 
+def flip(letter, across=False, down=False):
+    """Mirror a letter about its own middle: left for right (across), top for bottom (down). The stitches keep their lengths."""
+    x0, y0, x1, y1 = box(letter)
+    return [[(x0 + x1 - x if across else x, y0 + y1 - y if down else y, k) for x, y, k in b] for b in letter]
+
 def turn(blocks, degrees, cx, cy):
     """Turn stitches about a point, anticlockwise. Turning moves no stitch closer to another, so density stays as digitized."""
     if not degrees:
@@ -371,7 +575,7 @@ def touching(a, b):
     """True when any letter box in one list overlaps any in the other."""
     return any(p[0] < q[2] and q[0] < p[2] and p[1] < q[3] and q[1] < p[3] for p in a for q in b)
 
-def design(rows, align='center', gap=0.25, font_for=None, marks=None, ref=None, borrowed=None, over=None, tops=None, cloth=None, parts=None):
+def design(rows, align='center', gap=0.25, font_for=None, marks=None, ref=None, borrowed=None, over=None, tops=None, cloth=None, parts=None, told=None):
     """Several pieces of words, each with its own font, size, letter spacing and curve.
     rows: [{text, family, size, spacing (inches), curve, beside, turn (degrees), tweaks {letter number: {dx, dy, tilt}}, shift {dx, dy}}];
     gap: inches between lines. A piece with beside set sits on the same line as the one before it, on the same baseline;
@@ -396,13 +600,27 @@ def design(rows, align='center', gap=0.25, font_for=None, marks=None, ref=None, 
             letters = lay(text, font, family in SCRIPT, SWASH.get(family, 0), int(float(row.get('spacing', 0)) * 254),
                           lambda ch, a=(family, font, row['size']): lender(ch, a[0], a[1], a[2], font_for), info)
         except ValueError as e:
-            raise ValueError('Row %d: %s' % (i + 1, e) if len(rows) > 1 else str(e))
+            if len(rows) > 1:   # a box with nothing this font can sew is left out and said, never a blank board
+                if borrowed is not None: borrowed.extend({'r': i, 'c': ch, 'family': family, 'lender': None} for ch in text if ch != ' ')
+                continue
+            raise ValueError(str(e))
+        tw = row.get('tweaks') or {}
+        for j, l in enumerate(letters):
+            t = tw.get(str(j)) or {}
+            if t.get('fx') or t.get('fy'): letters[j] = flip(l, t.get('fx'), t.get('fy'))
         letters = arch(letters, float(row.get('curve', 0)), family in SCRIPT)
         if borrowed is not None:
             drawn = {ch for ch, *_ in info}
+            borrowed += [{'r': i, 'c': ch, 'family': family, 'lender': None, 'plain': p} for ch, p in dict.fromkeys((c, p) for c, o, p in info if not o and isinstance(p, str))]
             borrowed += [{'r': i, 'c': ch, 'family': family, 'lender': other} for ch, other in dict.fromkeys((c, o) for c, o, _ in info if o)]
             borrowed += [{'r': i, 'c': ch, 'family': family, 'lender': None} for ch in dict.fromkeys(text.translate(QUOTES)) if ch != ' ' and ch not in drawn]
         short += sorted({c for c in (font.find(ch) for ch in text if ch != ' ') if c and font.n[c] < font.steps})
+        if row.get('swoosh') and SWOOSH in font.g and not float(row.get('curve', 0)):
+            add, at = swoosh(letters, font_for, family, row['size'])
+            info.append(('~', None, None))
+            j = len(letters); letters.append(add)
+            t = tw.get(str(j)) or {}
+            if t.get('fx') or t.get('fy'): letters[j] = flip(add, t.get('fx'), t.get('fy'))
         piece = {'r': i, 'row': row, 'family': family, 'font': font, 'letters': letters, 'info': info, 'box': box([b for l in letters for b in l])}
         if (row.get('beside') or row.get('over')) and lines and isinstance(lines[-1], list): lines[-1].append(piece)
         else: lines.append([piece])
@@ -414,7 +632,7 @@ def design(rows, align='center', gap=0.25, font_for=None, marks=None, ref=None, 
         right = None; under = None
         for p in line:   # left to right, a word space apart; a word set on top sits over the middle of the one before it
             x0, y0, x1, y1 = p['box']; s = p['row'].get('shift') or {}
-            p['shift'] = (int(float(s.get('dx', 0)) * 254), int(float(s.get('dy', 0)) * 254))
+            p['shift'] = (round(float(s.get('dx', 0)) * 254), round(float(s.get('dy', 0)) * 254))
             if p['row'].get('over') and under:
                 bx0, by0, bx1, by1 = under['box']
                 p['ox'] = under['ox'] + (bx0 + bx1 - x0 - x1) // 2
@@ -436,16 +654,20 @@ def design(rows, align='center', gap=0.25, font_for=None, marks=None, ref=None, 
             home = (x0 + across + p['ox'], y0 + down + oy, x1 + across + p['ox'], y1 + down + oy)
             held.append(home)
             sdx += fx; sdy += fy
-            here = {'r': i, 'steps': p['font'].steps, 'family': family, 'over': bool(row.get('over') or row.get('onto')), 'cut': row.get('cut', True) is not False, 'gap': space(row), 'letters': [], 'boxes': []}
+            here = {'r': i, 'steps': 1 if row.get('solid') else p['font'].steps, 'solid': bool(row.get('solid')), 'family': family, 'over': bool(row.get('over') or row.get('onto')), 'cut': row.get('cut', True) is not False, 'gap': space(row), 'plans': [], 'letters': [], 'boxes': []}
             placed.append(here)
             tweaks = row.get('tweaks') or {}
             spun = float(row.get('turn') or 0)   # the whole word turns about its own middle, where it now sits
             mid = ((home[0] + home[2]) / 2 + sdx, (home[1] + home[3]) / 2 + sdy)
             for j, l in enumerate(letters):
                 ch, other, lent = p['info'][j]
-                l = turn([[(x + dx, y + dy, k) for x, y, k in b] for b in l], spun, *mid)
+                how = plan(l, usual(lent if other else p['font']))   # read before it is moved or cut
+                if row.get('solid') and can_solid(how): l, how = solid(l, how)
                 t = tweaks.get(str(j)) or {}
-                moved = bool(spun or float(t.get('dx', 0)) or float(t.get('dy', 0)) or float(t.get('tilt', 0)))
+                l = [[(x + dx, y + dy, k) for x, y, k in b] for b in l]
+                l = turn(l, spun, *mid)
+                moved = bool(spun or t.get('fx') or t.get('fy') or float(t.get('dx', 0)) or float(t.get('dy', 0)) or float(t.get('tilt', 0)))
+                here['plans'].append(how)
                 l = nudge(l, float(t.get('dx', 0)), float(t.get('dy', 0)), float(t.get('tilt', 0)))
                 # a borrowed character sews with the rest when both are one-step; otherwise on its own stops, so steps never mix
                 key = other if other and not (lent.steps == 1 and p['font'].steps == 1) else family
@@ -474,13 +696,11 @@ def design(rows, align='center', gap=0.25, font_for=None, marks=None, ref=None, 
                 if meant and over is not None: over.append((a['r'], b['r']))
     blocks = []; counts = []
     for high in sorted(set(level)):   # what is underneath is finished first; letters of the same font sew together
-        here = [(f, l, (p['r'], j)) for k, p in enumerate(placed) if level[k] == high and not (p['over'] and tops is not None) for j, (f, l) in enumerate(p['letters'])]
-        for f in dict.fromkeys(f for f, _, _ in here):
-            some = [(l, who) for fam, l, who in here if fam == f]
-            b, grouped = merge([l for l, _ in some])
-            if parts is not None:
-                parts += layered(some, grouped, len(blocks))
-            blocks += b; counts.append((f, len(b), grouped))
+        here = [(f, l, (p['r'], j), p['plans'][j]) for k, p in enumerate(placed) if level[k] == high and not (p['over'] and tops is not None) for j, (f, l) in enumerate(p['letters'])]
+        b, what, owned, some = group(here, len(blocks), high)
+        if parts is not None: parts += owned
+        if told is not None: told += what
+        blocks += b; counts += some
     x0 = min(h[0] for h in held); y0 = min(h[1] for h in held); x1 = max(h[2] for h in held); y1 = max(h[3] for h in held)
     mx = (x0 + x1) // 2; my = (y0 + y1) // 2
     if marks is not None:
@@ -489,9 +709,9 @@ def design(rows, align='center', gap=0.25, font_for=None, marks=None, ref=None, 
     if ref is not None:
         ref[:] = [x0 - mx, y0 - my, x1 - mx, y1 - my]
     if cloth is not None:
-        cloth += [{'group': f, 'who': (p['r'], j), 'letter': l, 'steps': p['steps'], 'channels': c, 'shift': (-mx, -my)} for p, ls, c in whole for j, (f, l) in enumerate(ls)]
+        cloth += [{'group': f, 'who': (p['r'], j), 'letter': l, 'steps': p['steps'], 'channels': c, 'shift': (-mx, -my)} for p, ls, c in whole if not p['solid'] for j, (f, l) in enumerate(ls)]
     if tops is not None:
-        tops += [{'r': p['r'], 'cut': p['cut'], 'gap': p['gap'],
+        tops += [{'r': p['r'], 'cut': p['cut'], 'gap': p['gap'], 'plans': p['plans'],
                   'letters': [(f, [[(x - mx, y - my, k) for x, y, k in b] for b in l]) for f, l in p['letters']]} for p in placed if p['over']]
     if parts is not None:
         parts[:] = [(who, [(n, [(x - mx, y - my, k) for x, y, k in b]) for n, b in steps]) for who, steps in parts]
