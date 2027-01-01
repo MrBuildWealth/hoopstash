@@ -46,9 +46,8 @@ def svg(blocks, only=None, gap=2.5, hoop=None, parts=None, colours=None, fabric=
         for x, y, k in b:
             if k == 'jump': pen = False; last = (x, y); continue
             if pen and abs(x - last[0]) + abs(y - last[1]) < least: continue
-            if not pen:
-                sx, sy = last or (x, y)
-                d.append('M%d %d' % (sx, -sy)); pen = True
+            if not pen:   # the thread starts where the needle first goes in, not where the frame travelled from
+                d.append('M%d %d' % (x, -y)); pen = True; last = (x, y); continue
             d.append('L%d %d' % (x, -y)); last = (x, y)
         return ('<path data-n="%d" d="%s" fill="none" stroke="%s" stroke-width="%.1f" stroke-linejoin="round"/>'
                 % (i, ''.join(d), shades(colours, i), max(h / 45.0, 3) if only is not None else max(h / 260.0, 1.2)))
